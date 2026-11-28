@@ -217,47 +217,44 @@ describe('AutoSync Integration', () => {
   });
 
   // --------------------------------------------------------------------------
-  // Cenário 3 — Conflito de rebase real
+  // Cenário 3 — Historico local divergente (task-257)
   // --------------------------------------------------------------------------
-  it('Cenário 3: should abort rebase and restore original state on conflict', async () => {
-    // Create conflicting change in clone B's remote tracking
+  it('Cenário 3: should publish only the task when the local branch diverged, without rebasing it', async () => {
+    // Clone B publica uma mudanca
     mkdirSync(join(cloneB.dir, 'TASKS'), { recursive: true });
     writeFileSync(join(cloneB.dir, 'TASKS', 'conflict.md'), 'original content\n');
     execSync('git add TASKS/conflict.md', { cwd: cloneB.dir, stdio: 'ignore' });
-    execSync('git commit -m "Add conflict file"', {
-      cwd: cloneB.dir,
-      stdio: 'ignore',
-    });
+    execSync('git commit -m "Add conflict file"', { cwd: cloneB.dir, stdio: 'ignore' });
     execSync('git push', { cwd: cloneB.dir, stdio: 'ignore' });
 
-    // In clone A, create a conflicting change on the same file
+    // Clone A tem um commit local, nao enviado, que conflitaria num rebase
     mkdirSync(join(cloneA.dir, 'TASKS'), { recursive: true });
     writeFileSync(join(cloneA.dir, 'TASKS', 'conflict.md'), 'divergent content\n');
     execSync('git add TASKS/conflict.md', { cwd: cloneA.dir, stdio: 'ignore' });
-    execSync('git commit -m "Divergent change"', {
-      cwd: cloneA.dir,
-      stdio: 'ignore',
-    });
-
-    // Also add a local uncommitted task change
-    mkdirSync(join(cloneA.dir, 'TASKS'), { recursive: true });
-    writeFileSync(join(cloneA.dir, 'TASKS', 'task-001-test.md'), '# Task 001\n\nStatus: pending\n');
-
-    // Attempt syncBeforeCreate — should fail due to conflict
+    execSync('git commit -m "Divergent change"', { cwd: cloneA.dir, stdio: 'ignore' });
+    const headBefore = execSync('git rev-parse HEAD', { cwd: cloneA.dir, encoding: 'utf8' }).trim();
     const originalBranch = getCurrentBranch(cloneA.dir);
 
-    await expect(
-      syncBeforeCreate(cloneA.gitService, {
-        autoSync: true,
-        defaultBranch: 'tasks',
-      }),
-    ).rejects.toThrow();
+    await syncBeforeCreate(cloneA.gitService, { autoSync: true, defaultBranch: 'tasks' });
 
-    // Verify we're back on the original branch
+    // Nada de rebase: a branch esta como estava
     expect(getCurrentBranch(cloneA.dir)).toBe(originalBranch);
+    expect(execSync('git rev-parse HEAD', { cwd: cloneA.dir, encoding: 'utf8' }).trim()).toBe(headBefore);
 
-    // Verify the uncommitted task file is still present (not lost by rebase)
-    expect(existsSync(join(cloneA.dir, 'TASKS', 'task-001-test.md'))).toBe(true);
+    writeFileSync(join(cloneA.dir, 'TASKS', 'task-001-test.md'), '# Task 001\n\nStatus: pending\n');
+    const result = await pushAfterCreate(cloneA.gitService, { taskId: '001', title: 'Test', defaultBranch: 'tasks' });
+    expect(result.publication).toEqual({ published: true });
+
+    // No remoto: a task nova e a mudanca do clone B; o commit local do clone A nao saiu
+    const bareClone = mkdtempSync(join(tmpdir(), 'taskin-sync-verify-'));
+    cleanupDirs.push(bareClone);
+    cloneRepo(bareDir, bareClone);
+    execSync('git checkout tasks', { cwd: bareClone, stdio: 'ignore' });
+
+    expect(existsSync(join(bareClone, 'TASKS', 'task-001-test.md'))).toBe(true);
+    expect(readFileSync(join(bareClone, 'TASKS', 'conflict.md'), 'utf-8')).toBe('original content\n');
+    const subjects = execSync('git log --format=%s', { cwd: bareClone, encoding: 'utf8' });
+    expect(subjects).not.toContain('Divergent change');
   });
 
   // --------------------------------------------------------------------------
@@ -285,7 +282,7 @@ describe('AutoSync Integration', () => {
   // --------------------------------------------------------------------------
   // Cenário 5 — Retry em caso de push rejeitado
   // --------------------------------------------------------------------------
-  it('Cenário 5: should retry push when rejected and eventually succeed', async () => {
+  it('Cenário 5: should publish over the new remote tip when the remote moved', async () => {
     // Push something from clone B so clone A's push will be rejected
     mkdirSync(join(cloneB.dir, 'TASKS'), { recursive: true });
     writeFileSync(join(cloneB.dir, 'TASKS', 'blocker.md'), 'blocker content\n');
@@ -293,7 +290,7 @@ describe('AutoSync Integration', () => {
     execSync('git commit -m "Blocker"', { cwd: cloneB.dir, stdio: 'ignore' });
     execSync('git push', { cwd: cloneB.dir, stdio: 'ignore' });
 
-    // Clone A tries to pushAfterCreate — will push, get rejected, retry, succeed
+    // Clone A publica sobre a ponta nova do remoto, sem rebase da propria branch
     mkdirSync(join(cloneA.dir, 'TASKS'), { recursive: true });
     writeFileSync(join(cloneA.dir, 'TASKS', 'task-001-test.md'), '# Task 001\n\nStatus: pending\n');
 
@@ -302,7 +299,7 @@ describe('AutoSync Integration', () => {
       title: 'Test',
       defaultBranch: 'tasks',
     });
-    expect(result).toBe(true);
+    expect(result.publication).toEqual({ published: true });
 
     // Verify: remote has both blocker and A's task
     const bareClone = mkdtempSync(join(tmpdir(), 'taskin-sync-verify-'));
