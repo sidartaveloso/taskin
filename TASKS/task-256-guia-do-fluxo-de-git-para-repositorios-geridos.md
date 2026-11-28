@@ -30,3 +30,12 @@ Os exemplos são inventados: o guia não cita projeto real.
 - Relacionadas: task-019 e task-135 (autoSync e o quadro de status), task-206 (papel de revisor e branch padrão protegida).
 - Ensaio de 28/11/2026, num repositório de teste com um remoto e dois clones: os comandos do guia foram rodados um a um, e o resultado está na seção "O que foi ensaiado" do guia. O ensaio achou três defeitos e dois pontos de desenho, registrados nas tasks 257 a 261, e o guia traz os limites em "Limites conhecidos".
 - Tasks que saíram daqui: 257 (`new` fora da `defaultBranch`), 258 (primeira task de pessoa nova), 259 (quadro numa branch própria), 260 (promoção como comando) e 261 (`start` cria a branch).
+
+## Nota para a promoção (28/11/2026)
+
+O merge desta task na `develop` (`96dae1be`) foi feito a partir de uma `develop` local atrasada: a task-262 tinha sido integrada no remoto minutos antes (`02f56a7f`), e a branch desta task, rebaseada pelo `taskin review`, já a continha. Por isso o primeiro pai de `96dae1be` é a `develop` de antes da 262, e o `cherry-pick -m 1` desse merge levaria as duas tasks juntas.
+
+- task-262: promover pelo merge dela, `git cherry-pick -m 1 02f56a7f`. Ele não aparece em `git log --first-parent --merges`, mas está no histórico.
+- task-256: promover pelo intervalo da branch, `git cherry-pick --no-commit 02f56a7f..d714cbee`, que traz só o guia, os links do README e o arquivo da task.
+
+O conteúdo da `develop` está correto; só a linha de primeiro pai ficou fora do padrão.
