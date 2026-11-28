@@ -269,6 +269,7 @@ campo não é lido — a task aparece sem status.
 
 - Valores válidos: `pending`, `in-progress`, `paused`, `in-review`, `blocked`, `done`, `canceled`
 - Exemplo: `- Status: pending`
+- `- Status: todo`, nome antigo de `pending`, é erro, e `taskin lint --fix` o reescreve para `pending`. A leitura do provider já entrega `pending`
 
 **Type** (obrigatório)
 
