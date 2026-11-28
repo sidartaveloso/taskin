@@ -1,6 +1,6 @@
 name: Verificar
 
-# Roda em todo push para `main` e `develop`, e em todo pull request. Nao
+# Roda em todo push para `main`, `staging` e `develop`, e em todo pull request. Nao
 # publica nada — publicar e o `release.yml`.
 #
 # Por que existe: ate aqui os unicos workflows eram o de publicar e o do site,
@@ -16,6 +16,7 @@ on:
   push:
     branches:
       - main
+      - staging
       - develop
   pull_request:
   workflow_dispatch:
