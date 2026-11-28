@@ -107,6 +107,10 @@
       "id": "situacao-lote-9",
       "name": "Situação, lote 9: o que a revisão achou antes da mescla",
       "parentId": "g-ebwuvrd1"
+    },
+    "g-p6cfbltl": {
+      "id": "g-p6cfbltl",
+      "name": "Fluxo de Git"
     }
   }
 }

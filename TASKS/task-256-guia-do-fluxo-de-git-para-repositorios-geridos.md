@@ -3,6 +3,7 @@
 - Status: pending
 - Type: docs
 - Assignee: sidartaveloso
+- Group: g-p6cfbltl
 
 ## Description
 O README descreve a sincronização do quadro de tasks (`autoSync`, `defaultBranch`, `originBranch`) e os hooks de revisão, mas não diz como um repositório gerido pelo taskin organiza as branches nem o que cada pessoa faz em cada passo. Cada repositório escreve o próprio documento, e o padrão completo (integrar na `develop`, promover para a `staging` em um commit por task, lançar na `main`) não está em lugar público nenhum.
