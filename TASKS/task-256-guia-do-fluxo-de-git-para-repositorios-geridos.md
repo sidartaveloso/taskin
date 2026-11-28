@@ -19,10 +19,10 @@ Os exemplos são inventados: o guia não cita projeto real.
 
 ## Acceptance criteria
 
-- [ ] `docs/FLUXO-DE-GIT.md` com o fluxo, os diagramas, as variações e o bloco para colar
-- [ ] O README aponta para o guia, na seção de documentação e na de Git Flow
-- [ ] O guia diz o que o taskin faz sozinho e o que é feito à mão em cada passo
-- [ ] Nenhum nome de projeto ou cliente real
+- [x] `docs/FLUXO-DE-GIT.md` com o fluxo, os diagramas, as variações e o bloco para colar
+- [x] O README aponta para o guia, na seção de documentação e na de Git Flow
+- [x] O guia diz o que o taskin faz sozinho e o que é feito à mão em cada passo
+- [x] Nenhum nome de projeto ou cliente real
 - [ ] Sidarta Veloso revisa
 
 ## Notes
