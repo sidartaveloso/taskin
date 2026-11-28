@@ -2,7 +2,7 @@
 
 - Status: paused
 - Type: feat
-- Assignee: fernando-gatti
+- Assignee: sidartaveloso
 - Priority: 4300
 - Difficulty: 3
 
