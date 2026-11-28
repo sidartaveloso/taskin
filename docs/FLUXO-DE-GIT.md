@@ -101,7 +101,7 @@ Num repositório de uma pessoa só, os três papéis são dela, mas os passos e 
 
 | Passo | O taskin faz | Você faz |
 | --- | --- | --- |
-| Criar a task | Sincroniza com o remoto antes de numerar, cria o arquivo em `TASKS/` e envia para a branch do quadro. | Rodar `taskin new` **com a branch do quadro em checkout** (ver [Limites conhecidos](#limites-conhecidos)). Nunca escrever o `.md` à mão. |
+| Criar a task | Sincroniza com o remoto antes de numerar, cria o arquivo em `TASKS/` e envia para a branch do quadro. | Rodar `taskin new`; até a versão 5.3.1, **com a branch do quadro em checkout** (ver [Limites conhecidos](#limites-conhecidos)). Nunca escrever o `.md` à mão. |
 | Começar | Grava `in-progress` na task e publica no quadro. | Criar a branch `feat/task-NNN` a partir da `develop` e rodar o `taskin start` nela. O `start` sugere o comando, mas ainda não cria a branch. |
 | Pedir revisão | Roda os hooks de `review` (as verificações que o repositório configurou), grava `in-review` e publica no quadro. | Avisar quem integra e parar. |
 | Revisar | — | Ler, rodar as verificações e registrar o resultado. |
@@ -223,12 +223,14 @@ antes de seguir. A base é a `origin/staging`, não a `staging` local.
 
 O que o ensaio mostrou e ainda não está resolvido. Cada item tem uma task aberta no taskin.
 
-- **`taskin new` só publica com a branch do quadro em checkout.** Rodado de uma branch de trabalho, ele faz o
-  commit nessa branch, não publica a task e ainda assim diz que publicou. Crie tasks sempre com a branch do quadro
-  em checkout e atualizada.
-- **A primeira task de uma pessoa nova falha na sincronização**, com uma mensagem que fala em conflito. A causa é
-  o registro da pessoa em `.taskin/.taskin-users.json`, que o próprio comando altera antes de sincronizar. Faça o
-  commit e o envio desse arquivo e rode o `taskin new` de novo.
+- **Até a versão 5.3.1, `taskin new` só publica com a branch do quadro em checkout.** Rodado de uma branch de
+  trabalho, ele faz o commit nessa branch, não publica a task e ainda assim diz que publicou; e a primeira task de
+  uma pessoa nova falha na sincronização, com uma mensagem que fala em conflito. Nessas versões, crie tasks com a
+  branch do quadro em checkout e atualizada. A correção (task-257) está na `develop` do taskin e sai na versão
+  seguinte: a task nova passa a chegar ao quadro a partir de qualquer branch, sem rebase da branch em que você
+  está.
+- **O registro de uma pessoa nova fica fora do commit da task.** O `taskin new -u` grava a pessoa em
+  `.taskin/.taskin-users.json` e não faz o commit desse arquivo. Faça o commit e o envio dele à mão.
 - **Os arquivos de `TASKS/` não chegam à `staging` nem à `main`.** A promoção leva o que a branch da task mudou em
   relação à `develop`, e os commits do quadro já estavam nela. O mesmo vale para qualquer commit feito direto na
   `develop`, como a configuração do taskin: ele só chega à `staging` se for promovido também.
