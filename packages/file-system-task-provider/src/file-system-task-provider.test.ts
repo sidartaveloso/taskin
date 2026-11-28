@@ -573,6 +573,21 @@ Task without assignee`;
       expect(tasks[0].assignee).toBeUndefined();
     });
 
+    it('le o status legado todo como pending, para o Task nunca sair do TaskStatus', async () => {
+      (fs.readdir as Mock).mockResolvedValue(['task-001-legado.md']);
+      (fs.readFile as Mock).mockResolvedValue(`# Task 001 — Legado
+Status: TODO
+
+## Description
+x`);
+
+      const [tarefa] = await provider.getAllTasks();
+      const encontrada = await provider.findTask('001');
+
+      expect(tarefa?.status).toBe('pending');
+      expect(encontrada?.status).toBe('pending');
+    });
+
     it('should use default values for missing status and type', async () => {
       const taskContent = `# Task 001 — Minimal Task
 
