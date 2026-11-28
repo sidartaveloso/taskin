@@ -1,4 +1,4 @@
-import { appendCiSkipTag, type IGitService } from '@opentask/taskin-git-utils';
+import { appendCiSkipTag, type IGitService, type TaskStatusPublishResult } from '@opentask/taskin-git-utils';
 
 // ============================================================================
 // Types
@@ -17,6 +17,14 @@ export interface PushAfterCreateOptions {
   defaultBranch: string;
   /** Tag appended to the commit. Defaults to `[skip ci]`; empty means none. */
   ciSkipTag?: string;
+}
+
+/** O que o `pushAfterCreate` fez com a task nova. */
+export interface PushAfterCreateResult {
+  /** A task ficou num commit da branch corrente. */
+  committed: boolean;
+  /** Se chegou a `origin/<defaultBranch>`, e por que nao, quando nao chegou. */
+  publication: TaskStatusPublishResult;
 }
 
 export interface GetNextTaskNumberOptions {
@@ -54,6 +62,14 @@ function isNonFastForwardError(error: unknown): boolean {
 // syncBeforeCreate — Ciclo 3
 // ============================================================================
 
+/**
+ * Busca o remoto antes de numerar, para a numeracao enxergar as tasks de
+ * `origin/<defaultBranch>`.
+ *
+ * So busca. A branch de quem chamou nao sofre rebase (task-257): a task nova
+ * vai para o quadro por `publishNewTask`, que nao depende de a branch corrente
+ * estar em dia com a `defaultBranch`.
+ */
 export async function syncBeforeCreate(git: IGitService, config: SyncConfig): Promise<void> {
   if (!config.autoSync || !config.defaultBranch) {
     if (config.autoSync && !config.defaultBranch) {
@@ -65,12 +81,6 @@ export async function syncBeforeCreate(git: IGitService, config: SyncConfig): Pr
   const fetchOk = await safeCall(() => git.fetch());
   if (!fetchOk) {
     throw new Error('Fetch failed. Check your network connection.');
-  }
-
-  const rebaseOk = await safeCall(() => git.rebase(`origin/${config.defaultBranch}`));
-  if (!rebaseOk) {
-    await git.abortRebase();
-    throw new Error('Rebase failed due to conflict. Aborted.');
   }
 }
 
@@ -86,57 +96,27 @@ async function safeCall<T>(fn: () => Promise<T>): Promise<T | false> {
 // pushAfterCreate — Ciclo 5
 // ============================================================================
 
-async function attemptPushWithRetry(
+/**
+ * Registra a task nova: um commit na branch corrente, restrito ao arquivo da
+ * task, e a publicacao em `origin/<defaultBranch>`.
+ *
+ * A publicacao monta o commit sobre a ponta do remoto e envia por sha
+ * (`publishNewTask`). A ref local da `defaultBranch` nunca e enviada, entao a
+ * task chega ao quadro a partir de qualquer branch e nada que estava so na
+ * maquina sai junto (task-257). O commit local espelha o publicado: a branch
+ * continua recebendo a `defaultBranch` por merge ou rebase sem conflito.
+ */
+export async function pushAfterCreate(
   git: IGitService,
-  pattern: string,
-  message: string,
-  branch: string,
-  maxAttempts: number,
-): Promise<void> {
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    if (attempt > 1) {
-      const fetchOk = await safeCall(() => git.fetch());
-      if (!fetchOk) {
-        throw new Error('Fetch failed during retry.');
-      }
-      const rebaseOk = await safeCall(() => git.rebase(`origin/${branch}`));
-      if (!rebaseOk) {
-        throw new Error('Rebase failed during retry.');
-      }
-    }
-
-    await git.addAndCommit(pattern, message);
-
-    try {
-      const pushOk = await git.push(branch);
-      if (pushOk) {
-        return;
-      }
-    } catch (error: unknown) {
-      if (!isNonFastForwardError(error)) {
-        throw error;
-      }
-      if (attempt >= maxAttempts) {
-        throw new Error(`Push rejected after ${maxAttempts} retries. Exhausted retry limit.`);
-      }
-      continue;
-    }
-
-    if (attempt >= maxAttempts) {
-      throw new Error(`Push rejected after ${maxAttempts} retries. Exhausted retry limit.`);
-    }
-  }
-
-  throw new Error(`Push rejected after ${maxAttempts} retries. Exhausted retry limit.`);
-}
-
-export async function pushAfterCreate(git: IGitService, options: PushAfterCreateOptions): Promise<boolean> {
+  options: PushAfterCreateOptions,
+): Promise<PushAfterCreateResult> {
   const pattern = `TASKS/task-${options.taskId}-*.md`;
   const message = appendCiSkipTag(`docs(TASKS): task-${options.taskId} - ${options.title}`, options.ciSkipTag);
 
-  await attemptPushWithRetry(git, pattern, message, options.defaultBranch, MAX_RETRY_ATTEMPTS);
+  const committed = await git.addAndCommit(pattern, message);
+  const publication = await git.publishNewTask(options.taskId, message, options.defaultBranch);
 
-  return true;
+  return { committed, publication };
 }
 
 // ============================================================================

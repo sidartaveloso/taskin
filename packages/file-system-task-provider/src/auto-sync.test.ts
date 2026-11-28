@@ -21,6 +21,7 @@ const createMockGitService = (): IGitService => ({
   commitTaskStatusChange: vi.fn().mockResolvedValue(true),
   commitTaskStatusChangeOnBranch: vi.fn().mockResolvedValue(true),
   publishTaskStatusChange: vi.fn().mockResolvedValue({ published: true }),
+  publishNewTask: vi.fn().mockResolvedValue({ published: true }),
   hasUncommittedChanges: vi.fn().mockResolvedValue(false),
   getCurrentBranch: vi.fn().mockResolvedValue('feature/test'),
   isGitRepository: vi.fn().mockResolvedValue(true),
@@ -45,14 +46,15 @@ describe('syncBeforeCreate', () => {
     mockGit = createMockGitService();
   });
 
-  it('should call fetch + rebase when autoSync=true and defaultBranch is set', async () => {
+  it('should fetch and leave the current branch alone when autoSync=true and defaultBranch is set', async () => {
     await syncBeforeCreate(mockGit, {
       autoSync: true,
       defaultBranch: 'tasks',
     });
 
     expect(mockGit.fetch).toHaveBeenCalledOnce();
-    expect(mockGit.rebase).toHaveBeenCalledWith('origin/tasks');
+    // task-257: a branch de quem chamou nao sofre rebase.
+    expect(mockGit.rebase).not.toHaveBeenCalled();
   });
 
   it('should NOT call fetch or rebase when autoSync=false', async () => {
@@ -77,14 +79,6 @@ describe('syncBeforeCreate', () => {
     expect(mockGit.rebase).not.toHaveBeenCalled();
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
-  });
-
-  it('should call abortRebase and throw when rebase fails with conflict', async () => {
-    mockGit.rebase = vi.fn().mockRejectedValue(new Error('Merge conflict in TASKS/task-042.md'));
-
-    await expect(syncBeforeCreate(mockGit, { autoSync: true, defaultBranch: 'tasks' })).rejects.toThrow();
-
-    expect(mockGit.abortRebase).toHaveBeenCalledOnce();
   });
 
   it('should propagate fetch error without calling rebase', async () => {
@@ -151,24 +145,30 @@ describe('pushAfterCreate', () => {
     mockGit = createMockGitService();
   });
 
-  it('should addAndCommit task file and push on first attempt', async () => {
+  it('should commit only the task file here and publish it by sha, never pushing a local ref', async () => {
     const result = await pushAfterCreate(mockGit, {
       taskId: '042',
       title: 'Implement login',
       defaultBranch: 'tasks',
     });
 
-    expect(result).toBe(true);
-    expect(mockGit.addAndCommit).toHaveBeenCalledOnce();
-    expect(mockGit.push).toHaveBeenCalledWith('tasks');
+    expect(result).toEqual({ committed: true, publication: { published: true } });
+    expect(mockGit.addAndCommit).toHaveBeenCalledExactlyOnceWith(
+      'TASKS/task-042-*.md',
+      'docs(TASKS): task-042 - Implement login [skip ci]',
+    );
+    expect(mockGit.publishNewTask).toHaveBeenCalledExactlyOnceWith(
+      '042',
+      'docs(TASKS): task-042 - Implement login [skip ci]',
+      'tasks',
+    );
+    // task-257: `git push origin <defaultBranch>` envia a ref local, com o que ela tiver.
+    expect(mockGit.push).not.toHaveBeenCalled();
+    expect(mockGit.rebase).not.toHaveBeenCalled();
   });
 
-  it('should retry on non-fast-forward push failure (2 retries, 3rd succeeds)', async () => {
-    mockGit.push = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('non-fast-forward'))
-      .mockRejectedValueOnce(new Error('non-fast-forward'))
-      .mockResolvedValueOnce(true);
+  it('should hand back why the task was not published, with the local commit kept', async () => {
+    mockGit.publishNewTask = vi.fn().mockResolvedValue({ published: false, reason: 'authentication failed' });
 
     const result = await pushAfterCreate(mockGit, {
       taskId: '042',
@@ -176,40 +176,19 @@ describe('pushAfterCreate', () => {
       defaultBranch: 'tasks',
     });
 
-    expect(result).toBe(true);
-    expect(mockGit.push).toHaveBeenCalledTimes(3);
-    expect(mockGit.fetch).toHaveBeenCalledTimes(2);
-    expect(mockGit.rebase).toHaveBeenCalledTimes(2);
-    expect(mockGit.addAndCommit).toHaveBeenCalledTimes(3);
+    expect(result).toEqual({ committed: true, publication: { published: false, reason: 'authentication failed' } });
   });
 
-  it('should abort after exhausting max retries (3)', async () => {
-    mockGit.push = vi.fn().mockRejectedValue(new Error('non-fast-forward'));
+  it('should still publish when the local commit was not made', async () => {
+    mockGit.addAndCommit = vi.fn().mockResolvedValue(false);
 
-    await expect(
-      pushAfterCreate(mockGit, {
-        taskId: '042',
-        title: 'Implement login',
-        defaultBranch: 'tasks',
-      }),
-    ).rejects.toThrow(/retry|exhausted/i);
+    const result = await pushAfterCreate(mockGit, {
+      taskId: '042',
+      title: 'Implement login',
+      defaultBranch: 'tasks',
+    });
 
-    expect(mockGit.push).toHaveBeenCalledTimes(3);
-    expect(mockGit.addAndCommit).toHaveBeenCalledTimes(3);
-  });
-
-  it('should NOT retry when error is not non-fast-forward (auth failure)', async () => {
-    mockGit.push = vi.fn().mockRejectedValue(new Error('authentication failed'));
-
-    await expect(
-      pushAfterCreate(mockGit, {
-        taskId: '042',
-        title: 'Implement login',
-        defaultBranch: 'tasks',
-      }),
-    ).rejects.toThrow();
-
-    expect(mockGit.push).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ committed: false, publication: { published: true } });
   });
 });
 
@@ -238,11 +217,12 @@ describe('createTaskWithSync', () => {
 
     expect(result).toBeDefined();
     expect(result.taskId).toBeDefined();
-    // Order: fetch → rebase → addAndCommit → push
+    // Order: fetch → addAndCommit → publishNewTask
     expect(mockGit.fetch).toHaveBeenCalledOnce();
-    expect(mockGit.rebase).toHaveBeenCalledOnce();
     expect(mockGit.addAndCommit).toHaveBeenCalledOnce();
-    expect(mockGit.push).toHaveBeenCalledOnce();
+    expect(mockGit.publishNewTask).toHaveBeenCalledOnce();
+    expect(mockGit.rebase).not.toHaveBeenCalled();
+    expect(mockGit.push).not.toHaveBeenCalled();
   });
 
   it('should skip sync when autoSync=false', async () => {
@@ -260,23 +240,6 @@ describe('createTaskWithSync', () => {
     expect(mockGit.fetch).not.toHaveBeenCalled();
     expect(mockGit.rebase).not.toHaveBeenCalled();
     expect(mockGit.push).not.toHaveBeenCalled();
-  });
-
-  it('should retry full cycle on push failure and eventually succeed', async () => {
-    mockGit.push = vi.fn().mockRejectedValueOnce(new Error('non-fast-forward')).mockResolvedValueOnce(true);
-
-    const config: SyncConfig = {
-      autoSync: true,
-      defaultBranch: 'tasks',
-    };
-
-    const result = await createTaskWithSync(mockGit, config, {
-      title: 'Retry task',
-      type: 'chore',
-    });
-
-    expect(result).toBeDefined();
-    expect(mockGit.push).toHaveBeenCalledTimes(2);
   });
 });
 
