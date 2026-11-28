@@ -94,14 +94,14 @@ describe('new command - publica a task na defaultBranch do remoto', () => {
   const remoteSubjects = (): string[] => git(remote, 'log', '--format=%s', 'develop').split('\n');
   const said = (): string => [...logSpy.mock.calls, ...warnSpy.mock.calls].map((call) => call.join(' ')).join('\n');
 
-  it.fails('numa branch de trabalho, a task nova chega a origin/develop', async () => {
+  it('numa branch de trabalho, a task nova chega a origin/develop', async () => {
     await newTaskIn(worktree);
 
     expect(remoteFiles()).toContain(NEW_TASK_FILE);
     expect(remoteFiles()).not.toContain('trabalho.txt');
   });
 
-  it.fails('so diz que publicou quando a task esta no remoto', async () => {
+  it('so diz que publicou quando a task esta no remoto', async () => {
     await newTaskIn(worktree);
 
     const published = remoteFiles().includes(NEW_TASK_FILE);
@@ -109,7 +109,7 @@ describe('new command - publica a task na defaultBranch do remoto', () => {
     expect(published).toBe(true);
   });
 
-  it.fails('os commits locais da develop, nao enviados, ficam onde estao', async () => {
+  it('os commits locais da develop, nao enviados, ficam onde estao', async () => {
     writeFileSync(join(main, 'rascunho.txt'), 'ainda nao e para publicar\n');
     git(main, 'add', '.');
     git(main, 'commit', '-m', 'rascunho local da develop');
@@ -120,7 +120,7 @@ describe('new command - publica a task na defaultBranch do remoto', () => {
     expect(remoteFiles()).toContain(NEW_TASK_FILE);
   });
 
-  it.fails('a branch de trabalho nao sofre rebase quando a develop do remoto andou', async () => {
+  it('a branch de trabalho nao sofre rebase quando a develop do remoto andou', async () => {
     writeFileSync(join(other, 'novidade.txt'), 'de outra pessoa\n');
     git(other, 'add', '.');
     git(other, 'commit', '-m', 'novidade de outra pessoa');

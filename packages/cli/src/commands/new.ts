@@ -2,7 +2,7 @@
  * New command - Create a new task
  */
 
-import { pushAfterCreate, syncBeforeCreate } from '@opentask/taskin-file-system-provider';
+import { type PushAfterCreateResult, pushAfterCreate, syncBeforeCreate } from '@opentask/taskin-file-system-provider';
 import { GitService, type IGitService } from '@opentask/taskin-git-utils';
 import { GROUPS_NOT_SUPPORTED, type IGroupRegistry, TaskManager } from '@opentask/taskin-task-manager';
 import { parseGroupId, TASK_TYPES } from '@opentask/taskin-types';
@@ -213,14 +213,14 @@ export async function createTask(options: CreateTaskOptions, gitService?: IGitSe
   // Initialize Git service
   const git = gitService ?? new GitService(process.cwd(), { ciSkipTag, commitLanguage: behavior.commitLanguage });
 
-  // Sync with remote before numbering (fetch + rebase) when autoSync is active
+  // Fetch the remote before numbering when autoSync is active; the current branch is not rebased
   if (autoSyncActive) {
     try {
       await syncBeforeCreate(git, {
         autoSync: autoSyncActive,
         defaultBranch: behavior.defaultBranch,
       });
-      info('Synced with remote before numbering.');
+      info('Fetched the remote before numbering.');
     } catch (syncError) {
       error(syncError instanceof Error ? `Sync failed: ${syncError.message}` : 'Sync failed. Aborting task creation.');
       return;
@@ -269,10 +269,11 @@ export async function createTask(options: CreateTaskOptions, gitService?: IGitSe
 
   const createdPath = 'filePath' in created && typeof created.filePath === 'string' ? created.filePath : undefined;
 
-  // Commit and push the new task when autoSync is active
+  // Commit the new task here and publish it to origin/<defaultBranch> when autoSync is active
+  let record: PushAfterCreateResult | undefined;
   if (autoSyncActive && behavior.defaultBranch) {
     try {
-      await pushAfterCreate(git, {
+      record = await pushAfterCreate(git, {
         taskId,
         title: options.title,
         defaultBranch: behavior.defaultBranch,
@@ -281,8 +282,8 @@ export async function createTask(options: CreateTaskOptions, gitService?: IGitSe
     } catch (pushError) {
       error(
         pushError instanceof Error
-          ? `Push failed: ${pushError.message}`
-          : 'Push failed. Task file was created but not pushed.',
+          ? `Publishing failed: ${pushError.message}`
+          : 'Publishing failed. Task file was created but not published.',
       );
       return;
     }
@@ -304,12 +305,25 @@ export async function createTask(options: CreateTaskOptions, gitService?: IGitSe
   if (difficulty !== undefined) {
     console.log(colors.secondary(`🎯 Difficulty: ${difficulty}`));
   }
-  if (autoSyncActive) {
-    success('Task committed and pushed to remote');
-  }
+  if (record) reportNewTaskRecord(record, behavior.defaultBranch);
   console.log();
   console.log(colors.info('Next steps:'));
   console.log(colors.normal(`  1. Edit the task file to add more details`));
   console.log(colors.normal(`  2. Run ${colors.highlight(`taskin start ${taskId}`)} to begin working on it`));
   console.log();
+}
+
+/** Diz o que aconteceu com a task nova, sem afirmar publicacao que nao houve. */
+function reportNewTaskRecord(record: PushAfterCreateResult, defaultBranch?: string): void {
+  const { committed, publication } = record;
+  if (committed) success('Task committed on this branch');
+
+  if (publication.published) {
+    success(`Task published to origin/${defaultBranch}`);
+    return;
+  }
+  if (publication.noRemote) return;
+
+  warning(`Task not published to origin/${defaultBranch}: ${publication.reason}`);
+  warning(committed ? 'The task stays committed on this branch.' : 'The task stays in the working tree, uncommitted.');
 }

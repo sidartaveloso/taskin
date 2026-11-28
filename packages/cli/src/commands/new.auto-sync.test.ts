@@ -19,6 +19,7 @@ function createMockGitService(): IGitService {
     commitTaskStatusChange: vi.fn().mockResolvedValue(true),
     commitTaskStatusChangeOnBranch: vi.fn().mockResolvedValue(true),
     publishTaskStatusChange: vi.fn().mockResolvedValue({ published: true }),
+    publishNewTask: vi.fn().mockResolvedValue({ published: true }),
     hasUncommittedChanges: vi.fn().mockResolvedValue(false),
     getCurrentBranch: vi.fn().mockResolvedValue('main'),
     isGitRepository: vi.fn().mockResolvedValue(true),
@@ -74,17 +75,19 @@ describe('new command - auto-sync wiring', () => {
     }
   });
 
-  it('should sync before numbering and push after creating when autoSync is active', async () => {
+  it('should fetch before numbering and publish after creating when autoSync is active', async () => {
     writeConfig(tempDir, { autoSync: true, defaultBranch: 'tasks', originBranch: 'develop' });
     const git = createMockGitService();
 
     await createTask({ type: 'feat', title: 'Test Feature' }, git);
 
-    // syncBeforeCreate: fetch + rebase on origin/tasks
+    // syncBeforeCreate: so busca; a branch corrente nao sofre rebase (task-257)
     expect(git.fetch).toHaveBeenCalled();
-    expect(git.rebase).toHaveBeenCalledWith('origin/tasks');
-    // pushAfterCreate: push to defaultBranch
-    expect(git.push).toHaveBeenCalledWith('tasks');
+    expect(git.rebase).not.toHaveBeenCalled();
+    // pushAfterCreate: commit local e publicacao por sha, nunca a ref local
+    expect(git.addAndCommit).toHaveBeenCalledWith('TASKS/task-001-*.md', expect.stringContaining('task-001'));
+    expect(git.publishNewTask).toHaveBeenCalledWith('001', expect.stringContaining('task-001'), 'tasks');
+    expect(git.push).not.toHaveBeenCalled();
 
     // Task file created with the next number
     const taskFile = join(tempDir, 'TASKS', 'task-001-test-feature.md');
@@ -141,5 +144,17 @@ describe('new command - auto-sync wiring', () => {
     await createTask({ type: 'feat', title: 'Second Feature' }, git);
 
     expect(existsSync(join(tempDir, 'TASKS', 'task-002-second-feature.md'))).toBe(true);
+  });
+
+  it('should say why when the task was not published, and never claim it was', async () => {
+    writeConfig(tempDir, { autoSync: true, defaultBranch: 'tasks' });
+    const git = createMockGitService();
+    vi.mocked(git.publishNewTask).mockResolvedValue({ published: false, reason: 'authentication failed' });
+
+    await createTask({ type: 'feat', title: 'Not Published' }, git);
+
+    const said = [...logSpy.mock.calls, ...warnSpy.mock.calls].map((call) => call.join(' ')).join('\n');
+    expect(said).toContain('not published to origin/tasks: authentication failed');
+    expect(said).not.toMatch(/pushed|Task published/);
   });
 });
