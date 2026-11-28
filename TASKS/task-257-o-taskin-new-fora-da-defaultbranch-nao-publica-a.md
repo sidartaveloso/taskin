@@ -21,9 +21,9 @@ Proposta: o `new` publica como as mudanças de estado, com o commit montado sobr
 
 ## Acceptance criteria
 
-- [ ] Teste `it.fails` que comprova: `new` numa branch de trabalho não publica a task e diz que publicou
-- [ ] Teste `it.fails` que comprova: commits locais da `defaultBranch`, não enviados, saem junto
-- [ ] Depois da correção, a task nova aparece na `origin/<defaultBranch>` a partir de qualquer branch, e a branch atual não sofre rebase
-- [ ] O README descreve o que o `new` faz de fato
+- [x] Teste `it.fails` que comprova: `new` numa branch de trabalho não publica a task e diz que publicou
+- [x] Teste `it.fails` que comprova: commits locais da `defaultBranch`, não enviados, saem junto
+- [x] Depois da correção, a task nova aparece na `origin/<defaultBranch>` a partir de qualquer branch, e a branch atual não sofre rebase
+- [x] O README descreve o que o `new` faz de fato
 
 Achado em 28/11/2026, ao ensaiar os comandos do guia do fluxo de Git (task-256) num repositório de teste, com um remoto e dois clones. Dados inventados.
