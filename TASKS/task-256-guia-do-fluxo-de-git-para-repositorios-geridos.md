@@ -28,4 +28,5 @@ Os exemplos são inventados: o guia não cita projeto real.
 ## Notes
 
 - Relacionadas: task-019 e task-135 (autoSync e o quadro de status), task-206 (papel de revisor e branch padrão protegida).
-- Fica para uma task própria: a promoção para a `staging` como comando do taskin.
+- Ensaio de 28/11/2026, num repositório de teste com um remoto e dois clones: os comandos do guia foram rodados um a um, e o resultado está na seção "O que foi ensaiado" do guia. O ensaio achou três defeitos e dois pontos de desenho, registrados nas tasks 257 a 261, e o guia traz os limites em "Limites conhecidos".
+- Tasks que saíram daqui: 257 (`new` fora da `defaultBranch`), 258 (primeira task de pessoa nova), 259 (quadro numa branch própria), 260 (promoção como comando) e 261 (`start` cria a branch).

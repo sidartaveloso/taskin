@@ -101,8 +101,8 @@ Num repositório de uma pessoa só, os três papéis são dela, mas os passos e 
 
 | Passo | O taskin faz | Você faz |
 | --- | --- | --- |
-| Criar a task | Numera, cria o arquivo em `TASKS/` e, com o quadro configurado, envia o arquivo para a branch do quadro. Se outra pessoa enviou antes, refaz a numeração e tenta de novo. | Rodar `taskin new` a partir da branch do quadro atualizada. Nunca escrever o `.md` à mão. |
-| Começar | Grava `in-progress` na task e publica no quadro. | Criar a branch `feat/task-NNN` a partir da `develop`. O `taskin start` sugere o comando, mas não cria a branch. |
+| Criar a task | Sincroniza com o remoto antes de numerar, cria o arquivo em `TASKS/` e envia para a branch do quadro. | Rodar `taskin new` **com a branch do quadro em checkout** (ver [Limites conhecidos](#limites-conhecidos)). Nunca escrever o `.md` à mão. |
+| Começar | Grava `in-progress` na task e publica no quadro. | Criar a branch `feat/task-NNN` a partir da `develop` e rodar o `taskin start` nela. O `start` sugere o comando, mas ainda não cria a branch. |
 | Pedir revisão | Roda os hooks de `review` (as verificações que o repositório configurou), grava `in-review` e publica no quadro. | Avisar quem integra e parar. |
 | Revisar | — | Ler, rodar as verificações e registrar o resultado. |
 | Integrar | — | Mesclar a branch da task na `develop`, com merge commit. |
@@ -169,26 +169,13 @@ A configuração é a mesma do caso anterior.
 
 ### A `develop` também é protegida
 
-Se a `develop` só aceita PR, o taskin não consegue publicar nela. A saída é uma branch só para o quadro:
+Se a `develop` só aceita PR, o taskin não consegue publicar nela. O README descreve uma saída, o quadro numa branch
+própria (`defaultBranch: "tasks"`, `originBranch: "develop"`), mas **esse modo ainda não funciona de ponta a
+ponta**: no ensaio, o `taskin start` não achou a task numa branch criada a partir da `develop`, porque o arquivo
+da task só existe na `tasks`.
 
-```json
-{
-  "automation": {
-    "level": "assisted",
-    "autoSync": true,
-    "defaultBranch": "tasks",
-    "originBranch": "develop"
-  }
-}
-```
-
-- `tasks` é uma branch de vida longa, criada uma vez a partir da `develop`, que recebe todos os commits de task
-  nova e de mudança de estado. Só mantenedores enviam para ela.
-- Quando a task chega a `done`, o taskin leva o arquivo final dela para a `originBranch` num commit só.
-
-Limite conhecido: esse último commit vai direto para a `originBranch`. Se ela exige PR sem exceção, o commit é
-recusado. Levar os commits de estado no próprio PR é o que a task-206 propõe; até lá, permita o envio direto dos
-mantenedores, ou leve o arquivo da task à mão no PR.
+Até isso ser resolvido, a recomendação para repositório com a `develop` protegida é permitir o envio direto dos
+mantenedores para ela (os commits do quadro mexem só em `TASKS/` e pulam o CI) e manter o quadro na `develop`.
 
 ### Quando a `staging` não compensa
 
@@ -232,6 +219,38 @@ git switch main && git merge --ff-only origin/staging
 O `--ff-only` é a conferência: se ele recusa, alguém escreveu na `main` fora do lançamento, e isso se resolve
 antes de seguir. A base é a `origin/staging`, não a `staging` local.
 
+## Limites conhecidos
+
+O que o ensaio mostrou e ainda não está resolvido. Cada item tem uma task aberta no taskin.
+
+- **`taskin new` só publica com a branch do quadro em checkout.** Rodado de uma branch de trabalho, ele faz o
+  commit nessa branch, não publica a task e ainda assim diz que publicou. Crie tasks sempre com a branch do quadro
+  em checkout e atualizada.
+- **A primeira task de uma pessoa nova falha na sincronização**, com uma mensagem que fala em conflito. A causa é
+  o registro da pessoa em `.taskin/.taskin-users.json`, que o próprio comando altera antes de sincronizar. Faça o
+  commit e o envio desse arquivo e rode o `taskin new` de novo.
+- **Os arquivos de `TASKS/` não chegam à `staging` nem à `main`.** A promoção leva o que a branch da task mudou em
+  relação à `develop`, e os commits do quadro já estavam nela. O mesmo vale para qualquer commit feito direto na
+  `develop`, como a configuração do taskin: ele só chega à `staging` se for promovido também.
+- **O quadro numa branch própria** não funciona de ponta a ponta (ver acima).
+- **A promoção é manual** e o `taskin start` não cria a branch.
+
+## O que foi ensaiado
+
+Em 28/11/2026, num repositório de teste com um remoto e dois clones, com o taskin da `develop`:
+
+| Passo | Resultado |
+| --- | --- |
+| `taskin new` de duas pessoas, a segunda sem atualizar antes | a segunda recebeu o número seguinte, e as duas tasks ficaram na `origin/develop` |
+| `taskin start` numa branch da task | `in-progress` na branch e publicado na `origin/develop` |
+| `taskin review` com hooks `pre`, `during` e `post` | os hooks rodaram na ordem, `in-review` publicado e a branch enviada |
+| integração com merge commit e promoção por `cherry-pick -m 1`, com tag e `push --atomic` | um commit na `staging`, com a tag, só com o trabalho da task |
+| `taskin finish` na `develop` | `done` publicado na `origin/develop` |
+| lançamento com `git merge --ff-only origin/staging` | a `main` avançou para a `staging` |
+
+Não foi ensaiado: o envio recusado por corrida entre duas pessoas no mesmo instante, a promoção de uma task com
+mais de um merge, e o uso por quem não tem escrita no repositório.
+
 ## Bloco para o README do seu repositório
 
 Cole no README ou no guia de contribuição e ajuste o que estiver entre `<…>`. Ele diz, para quem chega, qual
@@ -263,7 +282,7 @@ gitGraph
 | `main` | o que foi lançado | só no lançamento |
 
 - **Tasks:** <"qualquer pessoa da equipe cria, com `taskin new`, a partir da `develop`" | "só mantenedores criam;
-  quem é de fora abre uma issue">. O quadro de status fica na branch `<develop | tasks>`.
+  quem é de fora abre uma issue">. O quadro de status fica na branch `develop`: crie a task com ela em checkout e atualizada.
 - **Seu trabalho:** uma branch por task, `feat/task-NNN` ou `fix/task-NNN`, a partir da `develop`. Antes de pedir
   revisão: `<comandos de verificação do repositório>`.
 - **Pedir revisão:** <`taskin review NNN` | abra o PR para a `develop`>.
