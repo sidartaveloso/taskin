@@ -219,6 +219,8 @@ deliberate step, not a side effect of setting up a project.
 
 ## 🔀 Git Flow: Automatic Sync
 
+> How a repository organizes its branches around this sync (integrate into `develop`, promote to `staging`, release to `main`), for private and public repositories, is in the [Git flow guide](./docs/FLUXO-DE-GIT.md).
+
 Implemented in [TASKS/task-019](./TASKS/task-019-fazer-push-automatico-e-pull-automatico.md): `automation.autoSync` and `automation.originBranch` control remote sync of task bookkeeping commits. `autoSync` defaults to `true` but is only active when `automation.defaultBranch` is configured.
 
 Example configuration, using `tasks` as the shared `defaultBranch` and `develop` as the `originBranch`:
@@ -446,6 +448,7 @@ taskin lint --path ./custom-tasks
 - 📖 [Quick Start Guide](./docs/QUICKSTART.md)
 - 🏗️ [Detailed Architecture](./docs/ARCHITECTURE.md)
 - ⬆️ [Upgrade Guide](./docs/UPGRADE.md) - Moving between major versions
+- 🔀 [Git flow for taskin-managed repositories](./docs/FLUXO-DE-GIT.md) - Branches, who does what, and a block to paste in your README (in Portuguese)
 - 🎨 [Design System](./packages/dashboard/docs/design-specifications.md)
 - 🎭 [Taskin Design Vue](./packages/design-vue/README.md) - Mascot and UI components
 - 🔌 [WebSocket Examples](./packages/task-server-ws/EXAMPLES.md)
