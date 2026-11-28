@@ -1,6 +1,6 @@
 # 🧩 Task 256 — Guia do fluxo de Git para repositórios geridos pelo taskin: integrar, promover e lançar, variações para repositório público e privado, e o bloco para o README de cada repositório
 
-- Status: in-progress
+- Status: in-review
 - Type: docs
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
