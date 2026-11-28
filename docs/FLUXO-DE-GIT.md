@@ -167,9 +167,9 @@ Quem é de fora não tem escrita, então não consegue publicar no quadro nem re
 - **O PR é de quem vem de fora.** Mantenedor não precisa de PR: integra a branch da task na `develop` por merge
   direto, como no repositório privado, e leva a `staging` à `main` no lançamento. A revisão do trabalho de um
   mantenedor é o `taskin review` e a leitura de quem integra.
-- **Proteção das branches na hospedagem:** `main` e `develop` não podem ser apagadas nem receber push forçado. A
-  `main` não exige PR. Se nem todo mantenedor deve lançar, restrinja quem pode enviar para a `main`, em vez de
-  exigir PR de todos.
+- **Só quem lança escreve na `staging` e na `main`.** Promover e lançar são de uma pessoa, ou de um grupo
+  pequeno: ela monta o commit de cada task na `staging`, testa ali com tudo o que já foi lançado e leva à `main`.
+  Os outros mantenedores integram na `develop` e param aí. Ver [Proteção das branches](#proteção-das-branches).
 
 A configuração é a mesma do caso anterior.
 
@@ -189,6 +189,64 @@ Num repositório pequeno, de uma pessoa, em que cada task já é um commit limpo
 `develop`. Nesse caso o fluxo pode ser `develop` → `main`, e a compactação por task é feita na própria
 integração (merge em squash). Decida isso de propósito e escreva no bloco do README: quem chega precisa saber se a
 `staging` existe.
+
+## Proteção das branches
+
+O que configurar na hospedagem. No GitHub, são _rulesets_, em **Settings → Rules → Rulesets**
+(`https://github.com/<dono>/<repositório>/settings/rules`).
+
+| Regra | `develop` | `staging` | `main` |
+| --- | --- | --- | --- |
+| Não pode ser apagada | sim | sim | sim |
+| Não aceita push forçado | sim | sim | sim |
+| Só quem lança envia ou faz merge | não | sim | sim |
+| Exige PR | não | não | não |
+
+- **Repositório público:** as quatro linhas valem como estão. A `develop` fica aberta aos mantenedores, porque o
+  quadro do taskin é publicado nela; quem é de fora chega por PR do próprio fork, para a `develop`.
+- **Repositório privado:** as duas primeiras linhas, sempre. A terceira vale assim que mais de uma pessoa tiver
+  escrita e nem todas lançarem; numa equipe em que todos lançam, ela pode ficar de fora.
+- **Aprovação de PR:** a hospedagem deixa qualquer pessoa com escrita aprovar um PR, mas a aprovação não faz o
+  merge. Com a terceira linha, um PR para a `staging` ou para a `main` só é mesclado por quem lança.
+- **Automação:** o que publica versão (changesets, lerna) deve abrir PR ou enviar tag, sem escrever direto na
+  `main`. Se escrever, entra na lista de exceção da regra.
+
+Duas regras bastam. Com a CLI do GitHub:
+
+```bash
+gh api -X POST repos/<dono>/<repositório>/rulesets --input - <<'JSON'
+{
+  "name": "branches principais",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/heads/main", "refs/heads/staging", "refs/heads/develop"], "exclude": [] } },
+  "rules": [{ "type": "deletion" }, { "type": "non_fast_forward" }]
+}
+JSON
+```
+
+```bash
+gh api -X POST repos/<dono>/<repositório>/rulesets --input - <<'JSON'
+{
+  "name": "lançamento: main e staging só por quem lança",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/heads/main", "refs/heads/staging"], "exclude": [] } },
+  "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }],
+  "rules": [{ "type": "update" }, { "type": "creation" }]
+}
+JSON
+```
+
+O `actor_id` 5 é o papel de administrador do repositório. Num repositório de conta pessoal, só o dono é
+administrador, então só ele lança. Numa organização, troque por um time
+(`"actor_type": "Team"`, com o id do time) para que o grupo que lança não precise ser administrador.
+
+Para conferir o que vale em cada branch:
+
+```bash
+gh api repos/<dono>/<repositório>/rules/branches/main --jq '[.[].type]'
+```
 
 ## Promover
 
