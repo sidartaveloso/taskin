@@ -1,6 +1,6 @@
 # 🧩 Task 257 — O taskin new fora da defaultBranch não publica a task, diz que publicou e pode enviar commits locais da defaultBranch
 
-- Status: in-review
+- Status: done
 - Type: fix
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
