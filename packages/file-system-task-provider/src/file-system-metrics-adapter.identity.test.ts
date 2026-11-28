@@ -63,12 +63,12 @@ describe('FileSystemMetricsAdapter — identidade do contribuidor', () => {
   });
 
   it('still reports an unregistered person, since the work happened', async () => {
-    writeTask('006', 'fernandogatti');
+    writeTask('006', 'brunocastro');
 
     const adapter = new FileSystemMetricsAdapter(tasksDir, registry, undefined);
     const stats = await adapter.getTeamMetrics('default', { period: 'all' });
 
-    expect(stats.contributors.map((contributor) => contributor.username)).toContain('fernandogatti');
+    expect(stats.contributors.map((contributor) => contributor.username)).toContain('brunocastro');
   });
 
   /*

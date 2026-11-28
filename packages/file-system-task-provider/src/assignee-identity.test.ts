@@ -88,9 +88,9 @@ describe('classifyAssignee', () => {
   });
 
   it('reports someone who was never registered as unknown', () => {
-    expect(classifyAssignee('fernandogatti', registryWith(ANA))).toEqual({
+    expect(classifyAssignee('brunocastro', registryWith(ANA))).toEqual({
       kind: 'unknown',
-      raw: 'fernandogatti',
+      raw: 'brunocastro',
     });
   });
 });

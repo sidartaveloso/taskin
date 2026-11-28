@@ -52,11 +52,11 @@ afterEach(() => {
 
 describe('FileSystemTaskProvider.lint — assignees', () => {
   it('warns about an assignee that resolves to nobody', async () => {
-    writeTask('001', 'fernandogatti');
+    writeTask('001', 'brunocastro');
 
     const result = await (await makeProvider()).lint();
 
-    const issue = result.issues.find((candidate) => candidate.message.includes('fernandogatti'));
+    const issue = result.issues.find((candidate) => candidate.message.includes('brunocastro'));
     expect(issue).toBeDefined();
     expect(issue?.severity).toBe('warning');
     expect(issue?.file).toContain('task-001-alvo.md');
@@ -114,12 +114,12 @@ describe('FileSystemTaskProvider.lint — assignees', () => {
   );
 
   it('leaves an unknown assignee untouched by --fix, and still reports it', async () => {
-    const filePath = writeTask('006', 'fernandogatti');
+    const filePath = writeTask('006', 'brunocastro');
 
     const result = await (await makeProvider()).lint(true);
 
-    expect(readFileSync(filePath, 'utf-8')).toContain('Assignee: fernandogatti');
-    expect(result.issues.some((candidate) => candidate.message.includes('fernandogatti'))).toBe(true);
+    expect(readFileSync(filePath, 'utf-8')).toContain('Assignee: brunocastro');
+    expect(result.issues.some((candidate) => candidate.message.includes('brunocastro'))).toBe(true);
   });
 
   it('passes lint after --fix has corrected what it could', async () => {
