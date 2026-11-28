@@ -1,6 +1,6 @@
 # 🧩 Task 262 — O lint recusa o status todo e o fix o troca por pending
 
-- Status: in-progress
+- Status: done
 - Type: fix
 - Assignee: sidartaveloso
 
