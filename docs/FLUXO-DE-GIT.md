@@ -105,7 +105,7 @@ Num repositório de uma pessoa só, os três papéis são dela, mas os passos e 
 | Começar | Grava `in-progress` na task e publica no quadro. | Criar a branch `feat/task-NNN` a partir da `develop` e rodar o `taskin start` nela. O `start` sugere o comando, mas ainda não cria a branch. |
 | Pedir revisão | Roda os hooks de `review` (as verificações que o repositório configurou), grava `in-review` e publica no quadro. | Avisar quem integra e parar. |
 | Revisar | — | Ler, rodar as verificações e registrar o resultado. |
-| Integrar | — | Mesclar a branch da task na `develop`, com merge commit. |
+| Integrar | — | Atualizar a `develop` local e mesclar a branch da task nela, com merge commit. Ver [Integrar](#integrar). |
 | Promover | — | `cherry-pick` do merge da task na `staging`, com a mensagem final e a tag. Ver [Promover](#promover). |
 | Concluir | Grava `done` e publica no quadro. | Rodar `taskin finish NNN` depois da promoção. |
 | Lançar | — | Levar a `staging` à `main` por fast-forward e rodar a ferramenta de versão do repositório. |
@@ -247,6 +247,29 @@ Para conferir o que vale em cada branch:
 ```bash
 gh api repos/<dono>/<repositório>/rules/branches/main --jq '[.[].type]'
 ```
+
+## Integrar
+
+Integrar é mesclar na `develop` a branch de uma task já revisada, com merge commit.
+
+```bash
+git fetch origin
+git switch develop && git merge --ff-only origin/develop
+git merge --no-ff feat/task-047 -m "chore: integra feat/task-047 no develop"
+git push origin develop
+```
+
+- **Atualize a `develop` local antes de mesclar.** O `git fetch` sozinho não basta: ele traz o remoto, mas a
+  `develop` local continua onde estava. Se outra task foi integrada nesse meio-tempo e você mescla a partir da
+  `develop` atrasada, o merge sai com o primeiro pai errado. O conteúdo fica certo, mas o `cherry-pick -m 1`
+  desse merge passa a levar as duas tasks para a `staging`.
+- O `--ff-only` é a conferência: se ele recusa, a `develop` local tem commit que o remoto não tem. Resolva isso
+  antes de integrar.
+- **Se o envio for recusado** porque alguém integrou primeiro, não mescle o remoto por cima do seu merge. Desfaça
+  o merge local (`git reset --hard origin/develop`, depois de um novo `git fetch`) e integre de novo.
+- Se o merge já foi enviado com o primeiro pai errado, não reescreva a `develop`. Promova cada task pelo que é
+  dela: a que foi integrada antes, pelo próprio merge; a sua, pelo intervalo de commits da branch
+  (`git cherry-pick --no-commit <merge anterior>..<ponta da branch>`). Registre isso na task.
 
 ## Promover
 
