@@ -63,7 +63,7 @@ x
 
     it('should accept valid inline format with valid status', async () => {
       const content = `# Task 001 — Valid Task
-Status: todo
+Status: pending
 Type: feat
 Assignee: John Doe
 
@@ -127,6 +127,35 @@ This task has an invalid status.`;
       ).toBe(true);
     });
 
+    it.each(['todo', 'TODO'])('recusa o status legado %j e aponta o --fix', async (legado) => {
+      const content = `# Task 001 — Legado
+Status: ${legado}
+
+## Description
+x`;
+
+      (fsp.readFile as Mock).mockResolvedValue(content);
+      const erros = (await validateTaskFile('/tasks/task-001-legado.md')).filter((i) => i.severity === 'error');
+
+      expect(erros).toHaveLength(1);
+      expect(erros[0]?.line).toBe(2);
+      expect(erros[0]?.message).toContain('pending');
+      expect(erros[0]?.suggestion).toContain('--fix');
+    });
+
+    it('nao lista todo entre os status aceitos', async () => {
+      const content = `# Task 001 — Invalido
+Status: qualquer
+
+## Description
+x`;
+
+      (fsp.readFile as Mock).mockResolvedValue(content);
+      const [erro] = await validateTaskFile('/tasks/task-001-invalido.md');
+
+      expect(erro?.message).not.toMatch(/\btodo\b/);
+    });
+
     it('should accept Portuguese content with English inline metadata', async () => {
       const content = `# Task 001 — Tarefa em Português
 Status: pending
@@ -144,7 +173,7 @@ Esta é uma tarefa válida em português.`;
 
     it('should warn about missing description section', async () => {
       const content = `# Task 001 — No Description
-Status: todo`;
+Status: pending`;
 
       (fsp.readFile as Mock).mockResolvedValue(content);
       const result = await validateTaskFile('/tasks/task-001-no-description.md');
@@ -154,7 +183,7 @@ Status: todo`;
 
     it('should warn about invalid filename pattern', async () => {
       const content = `# Task 001 — Valid Content
-Status: todo
+Status: pending
 
 ## Description
 Valid content but bad filename.`;
@@ -167,6 +196,44 @@ Valid content but bad filename.`;
   });
 
   describe('fixTaskFile', () => {
+    it.each([
+      ['inline', 'Status: todo', 'Status: pending'],
+      ['inline em maiusculas', 'Status: TODO', 'Status: pending'],
+      ['lista', '- Status: todo', '- Status: pending'],
+    ])('troca o status legado todo por pending (%s)', async (_estilo, antes, depois) => {
+      const content = `# Task 001 — Legado
+
+${antes}
+${antes.startsWith('- ') ? '- ' : ''}Type: feat
+
+## Description
+Corpo intacto.
+`;
+
+      (fsp.readFile as Mock).mockResolvedValue(content);
+
+      expect(await fixTaskFile('/tasks/task-001.md')).toBe(true);
+      const escrito = (fsp.writeFile as Mock).mock.calls[0]?.[1] as string;
+      expect(escrito).toBe(content.replace(antes, depois));
+    });
+
+    it('troca todo por pending ao migrar a secao ## Status', async () => {
+      const content = `# Task 001 — Legado
+
+## Status
+todo
+
+## Description
+Corpo intacto.`;
+
+      (fsp.readFile as Mock).mockResolvedValue(content);
+
+      expect(await fixTaskFile('/tasks/task-001.md')).toBe(true);
+      const escrito = (fsp.writeFile as Mock).mock.calls[0]?.[1] as string;
+      expect(escrito).toMatch(/^(?:- )?Status: pending$/m);
+      expect(escrito).not.toMatch(/todo/i);
+    });
+
     it('should convert section metadata to inline format', async () => {
       const content = `# Task 001 — Test Task
 

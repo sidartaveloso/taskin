@@ -33,6 +33,7 @@ import {
 } from './numero-repetido/index.js';
 import { corrigirPrioridadesTextuais } from './prioridade-textual/index.js';
 import { renomearNomesLongos, validarNomeDoArquivo } from './renomear-nomes-longos.js';
+import { normalizarStatus } from './status-legado.js';
 import type { CreateTaskFileResult, TaskFile } from './task-file.types.js';
 import { nomeDoArquivoDaTask } from './task-file-name.js';
 import { createLintResult, fixTaskFile, validateTaskFile } from './task-validator.js';
@@ -416,7 +417,7 @@ export class FileSystemTaskProvider implements ITaskProvider<TaskFile> {
       description: content,
       filePath,
       assignee,
-      status: (statusMatch ? statusMatch.trim().toLowerCase() : 'pending') as TaskStatus,
+      status: (statusMatch ? normalizarStatus(statusMatch) : 'pending') as TaskStatus,
       type: (typeMatch ? typeMatch.trim().toLowerCase() : 'feat') as TaskType,
       createdAt: new Date().toISOString(),
       ...parsePrioritizationFields(
@@ -584,7 +585,7 @@ export class FileSystemTaskProvider implements ITaskProvider<TaskFile> {
       description: content,
       filePath,
       assignee,
-      status: (statusMatch ? statusMatch.trim().toLowerCase() : 'pending') as TaskStatus,
+      status: (statusMatch ? normalizarStatus(statusMatch) : 'pending') as TaskStatus,
       type: (typeMatch ? typeMatch.trim().toLowerCase() : 'feat') as TaskType,
       createdAt: new Date().toISOString(),
       ...parsePrioritizationFields(

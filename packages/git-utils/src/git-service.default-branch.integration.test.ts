@@ -123,7 +123,7 @@ describe('GitService.commitTaskStatusChangeOnBranch - Integration', () => {
    */
   it('should commit on target branch and return to original branch', async () => {
     // Setup: Create task on main
-    createTaskFile('001', 'todo');
+    createTaskFile('001', 'pending');
 
     // Create feature branch (inherits task from main)
     createBranchWithCommit('feature/test');
@@ -152,7 +152,7 @@ describe('GitService.commitTaskStatusChangeOnBranch - Integration', () => {
    */
   it('should preserve local changes when committing on another branch', async () => {
     // Setup: Create task on main
-    createTaskFile('002', 'todo');
+    createTaskFile('002', 'pending');
 
     // Create feature branch with local changes
     createBranchWithCommit('feature/preserve-changes');
@@ -183,7 +183,7 @@ describe('GitService.commitTaskStatusChangeOnBranch - Integration', () => {
   it('should rollback to original branch on commit failure', async () => {
     // Setup: Create feature branch
     createBranchWithCommit('feature/rollback-test');
-    createTaskFile('003', 'todo');
+    createTaskFile('003', 'pending');
 
     // Switch to feature
     execSync('git checkout feature/rollback-test', {
@@ -215,7 +215,7 @@ describe('GitService.commitTaskStatusChangeOnBranch - Integration', () => {
   it('should return false when target branch does not exist', async () => {
     // Setup: Create feature branch with task
     createBranchWithCommit('feature/test-branch');
-    createTaskFile('004', 'todo');
+    createTaskFile('004', 'pending');
     execSync('git checkout feature/test-branch', {
       cwd: testDir,
       stdio: 'ignore',
@@ -237,7 +237,7 @@ describe('GitService.commitTaskStatusChangeOnBranch - Integration', () => {
    */
   it('should commit normally when already on target branch', async () => {
     // Setup: Stay on main, create task
-    createTaskFile('005', 'todo');
+    createTaskFile('005', 'pending');
     updateTaskStatus('005', 'in-progress');
 
     // Action: Commit on main while on main
@@ -261,7 +261,7 @@ describe('GitService.commitTaskStatusChangeOnBranch - Integration', () => {
   it('should use normal commit when no defaultBranch specified', async () => {
     // Setup: Create feature branch with task
     createBranchWithCommit('feature/normal-commit');
-    createTaskFile('006', 'todo');
+    createTaskFile('006', 'pending');
     execSync('git checkout feature/normal-commit', {
       cwd: testDir,
       stdio: 'ignore',
@@ -292,8 +292,8 @@ describe('GitService.commitTaskStatusChangeOnBranch - Integration', () => {
    */
   it('should handle multiple sequential commits with stash operations', async () => {
     // Setup: Create tasks on main
-    createTaskFile('007', 'todo');
-    createTaskFile('008', 'todo');
+    createTaskFile('007', 'pending');
+    createTaskFile('008', 'pending');
 
     // Create feature branch with local changes
     createBranchWithCommit('feature/multi-commit');
@@ -334,7 +334,7 @@ describe('GitService.commitTaskStatusChangeOnBranch - Integration', () => {
    */
   it('should handle commits with unstaged changes correctly', async () => {
     // Setup: Create task on main
-    createTaskFile('009', 'todo');
+    createTaskFile('009', 'pending');
 
     // Create feature branch
     createBranchWithCommit('feature/unstaged');

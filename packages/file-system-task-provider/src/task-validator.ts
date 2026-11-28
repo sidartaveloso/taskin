@@ -10,16 +10,14 @@ import {
   readMetadataField,
   resolveMetadataStyle,
 } from './metadata-style/index.js';
+import { statusAtualDoLegado } from './status-legado.js';
 
 /**
- * Status values accepted in a task file.
- *
- * Derived from the canonical {@link TASK_STATUSES} so this validator can never
- * drift from the domain again — `in-review` used to be rejected here even
- * though `TaskManager.reviewTask` writes it. `todo` is kept as a legacy alias
- * for files written before `pending` became the canonical spelling.
+ * Status values accepted in a task file: exactly the canonical
+ * {@link TASK_STATUSES}. Legacy spellings such as `todo` are rejected, and
+ * `fixTaskFile` rewrites them (see `STATUS_LEGADOS`).
  */
-const ACCEPTED_STATUSES: readonly string[] = [...TASK_STATUSES, 'todo'];
+const ACCEPTED_STATUSES: readonly string[] = TASK_STATUSES;
 
 const ACCEPTED_STATUSES_LABEL = ACCEPTED_STATUSES.join(', ');
 
@@ -101,6 +99,10 @@ export async function fixTaskFile(filePath: string, options: FixTaskFileOptions 
         if (value) newContent = style.write(newContent, label, value);
       }
     }
+
+    const statusLido = readMetadataField(newContent, i18n.status, 'Status');
+    const statusAtual = statusLido === undefined ? undefined : statusAtualDoLegado(statusLido);
+    if (statusAtual) newContent = style.write(newContent, i18n.status, statusAtual);
 
     /*
      * Reemite o bloco no estilo alvo. E aqui que a barra sai da ultima linha:
@@ -226,7 +228,7 @@ export async function validateTaskFile(filePath: string): Promise<ValidationIssu
         line: statusLineIdx >= 0 ? statusLineIdx + 1 : undefined,
         message: 'Section-based metadata ("## Status") is not allowed. Use inline format instead.',
         severity: 'error',
-        suggestion: `Replace section with inline metadata:\n${i18n.status}: <todo|in-progress|done>`,
+        suggestion: `Replace section with inline metadata:\n${i18n.status}: <pending|in-progress|done>`,
       });
     }
 
@@ -236,15 +238,25 @@ export async function validateTaskFile(filePath: string): Promise<ValidationIssu
         file: filePath,
         message: 'Task file must have a Status field',
         severity: 'error',
-        suggestion: `Add inline metadata after title:\n${i18n.status}: <todo|in-progress|done>`,
+        suggestion: `Add inline metadata after title:\n${i18n.status}: <pending|in-progress|done>`,
       });
     } else {
       const statusValue = (inlineStatus ?? '').toLowerCase();
-      if (!ACCEPTED_STATUSES.includes(statusValue)) {
-        const statusLineIdx = lines.findIndex(isMetadataLine);
+      const statusAtual = statusAtualDoLegado(statusValue);
+      const statusLineIdx = lines.findIndex(isMetadataLine);
+      const line = statusLineIdx >= 0 ? statusLineIdx + 1 : undefined;
+      if (statusAtual) {
         issues.push({
           file: filePath,
-          line: statusLineIdx >= 0 ? statusLineIdx + 1 : undefined,
+          line,
+          message: `Status "${statusValue}" is the legacy name of "${statusAtual}"`,
+          severity: 'error',
+          suggestion: `Run \`taskin lint --fix\` to rewrite it as ${i18n.status}: ${statusAtual}`,
+        });
+      } else if (!ACCEPTED_STATUSES.includes(statusValue)) {
+        issues.push({
+          file: filePath,
+          line,
           message: `Status must be one of: ${ACCEPTED_STATUSES_LABEL}`,
           severity: 'error',
           suggestion: `Set status to one of: ${ACCEPTED_STATUSES_LABEL}`,

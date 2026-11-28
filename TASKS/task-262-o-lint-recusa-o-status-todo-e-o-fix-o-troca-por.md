@@ -1,6 +1,6 @@
 # 🧩 Task 262 — O lint recusa o status todo e o fix o troca por pending
 
-- Status: in-progress
+- Status: done
 - Type: fix
 - Assignee: sidartaveloso
 
@@ -47,22 +47,24 @@ um novo `lint` passa.
 
 ## Tasks
 <!-- [x] feito · [ ] em aberto · [ ] ... — adiado: <razão> para o que se decidiu não fazer -->
-- [ ] Teste vermelho primeiro: `lint` acusa `todo`; `fixTaskFile` troca `todo` por
-      `pending` (inline e seção `## Status`); arquivo com status válido fica igual
-- [ ] `task-validator.ts`: `ACCEPTED_STATUSES` passa a ser só `TASK_STATUSES`; a
-      mensagem do erro de `todo` aponta o `--fix`
-- [ ] `fixTaskFile`: normaliza `todo` → `pending` antes de reemitir o bloco
-- [ ] As sugestões `Status: <todo|in-progress|done>` (linhas ~229 e ~239 do
-      validador) passam a citar `pending`
-- [ ] Ajustar as fixtures de `task-validator.test.ts` que usam `Status: todo` como
-      status válido (linhas ~66, ~147, ~157)
-- [ ] Decidir se a leitura do provider (`file-system-task-provider.ts`, ~419 e
-      ~587) também normaliza `todo` → `pending`, para quem lê sem passar pelo lint.
-      Recomendação: sim, com teste, porque o `Task` nunca deve sair fora do
-      `TaskStatus`
-- [ ] Changeset de patch para `@opentask/taskin-file-system-provider` (e o que vier
-      em cascata)
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`
+- [x] Teste vermelho primeiro: `lint` acusa `todo` e `TODO`; `fixTaskFile` troca `todo`
+      por `pending` (inline, maiúsculas, lista e seção `## Status`); o provider lê
+      `TODO` como `pending` em `getAllTasks` e `findTask` — 8 testes, todos vermelhos
+      antes da correção
+- [x] `status-legado.ts`: `STATUS_LEGADOS` (`todo` → `pending`), `statusAtualDoLegado`
+      e `normalizarStatus`, a única fonte do alias para o validador, o fix e a leitura
+- [x] `task-validator.ts`: `ACCEPTED_STATUSES` passa a ser só `TASK_STATUSES`; o
+      erro de `todo` diz que é o nome antigo de `pending` e sugere `taskin lint --fix`
+- [x] `fixTaskFile`: troca `todo` por `pending` no estilo do próprio bloco, depois de
+      migrar a seção `## Status`
+- [x] Sugestões `Status: <todo|in-progress|done>` passam a `<pending|in-progress|done>`
+- [x] Fixtures que usavam `todo` como válido: três em `task-validator.test.ts` e as do
+      `git-service.default-branch.integration.test.ts` do git-utils
+- [x] Leitura do provider (`findTask` e `parseTaskFile`) normaliza `todo` → `pending`
+- [x] `docs/TASK_LINTER_USAGE.md` e changeset de patch do provider fs
+- [x] `pnpm lint`, `pnpm typecheck` e `pnpm test` (48 de 48 tarefas do turbo; provider
+      fs com 536 testes) e prova pelo CLI: `lint` acusa, `lint --fix` grava
+      `- Status: pending`, novo `lint` passa
 
 ## Notes
 - Nenhuma task do próprio taskin usa `todo` (0 em `TASKS/`). A mudança afeta só
