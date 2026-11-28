@@ -164,6 +164,12 @@ Quem é de fora não tem escrita, então não consegue publicar no quadro nem re
 - **O quadro fica na `develop`**, enquanto os mantenedores puderem enviar direto para ela.
 - O contribuidor de fora não roda `taskin start`, `review` nem `finish`: quem move o estado da task é o
   mantenedor que acompanha o PR.
+- **O PR é de quem vem de fora.** Mantenedor não precisa de PR: integra a branch da task na `develop` por merge
+  direto, como no repositório privado, e leva a `staging` à `main` no lançamento. A revisão do trabalho de um
+  mantenedor é o `taskin review` e a leitura de quem integra.
+- **Proteção das branches na hospedagem:** `main` e `develop` não podem ser apagadas nem receber push forçado. A
+  `main` não exige PR. Se nem todo mantenedor deve lançar, restrinja quem pode enviar para a `main`, em vez de
+  exigir PR de todos.
 
 A configuração é a mesma do caso anterior.
 
