@@ -107,6 +107,23 @@ export interface IGitService {
   publishTaskStatusChange(taskId: string, status: string, defaultBranch: string): Promise<TaskStatusPublishResult>;
 
   /**
+   * Publish a task that was just created to `origin/<defaultBranch>`, the
+   * board every clone and worktree reads, from whatever branch is checked out.
+   *
+   * Works like {@link IGitService.publishTaskStatusChange}: the commit is
+   * built over a freshly fetched `origin/<defaultBranch>` with only the task
+   * files and pushed by sha. The current branch is not rebased, and the local
+   * `<defaultBranch>` is never pushed, so commits it holds and nobody sent
+   * stay where they are. When HEAD is already that commit (the remote tip plus
+   * the task files), HEAD itself is pushed, and a checkout of the default
+   * branch ends level with the remote.
+   * @param taskId - Task identifier (e.g., "014")
+   * @param message - Commit message
+   * @param defaultBranch - Remote branch that holds the board
+   */
+  publishNewTask(taskId: string, message: string, defaultBranch: string): Promise<TaskStatusPublishResult>;
+
+  /**
    * Check if repository has uncommitted changes.
    * @returns True if there are uncommitted changes
    */

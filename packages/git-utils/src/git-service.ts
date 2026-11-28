@@ -324,8 +324,29 @@ export class GitService implements IGitService {
     status: string,
     defaultBranch: string,
   ): Promise<TaskStatusPublishResult> {
+    return this.publishTaskFiles(taskId, this.statusCommitMessage(taskId, status), defaultBranch, false);
+  }
+
+  async publishNewTask(taskId: string, message: string, defaultBranch: string): Promise<TaskStatusPublishResult> {
+    return this.publishTaskFiles(taskId, message, defaultBranch, true);
+  }
+
+  /**
+   * Publica os arquivos da task em `origin/<defaultBranch>`, num commit montado
+   * sobre a ponta do remoto e enviado por sha. Nunca envia a ref local da
+   * `defaultBranch`: o que ela tem e ainda nao foi enviado fica onde esta.
+   *
+   * Com `reuseHead`, se o HEAD ja for exatamente esse commit (a ponta do
+   * remoto mais os arquivos da task), e ele que sobe: quem esta na
+   * `defaultBranch` em dia termina igual ao remoto, sem commit em dobro.
+   */
+  private publishTaskFiles(
+    taskId: string,
+    message: string,
+    defaultBranch: string,
+    reuseHead: boolean,
+  ): TaskStatusPublishResult {
     const remoteRef = `refs/remotes/origin/${defaultBranch}`;
-    const message = this.statusCommitMessage(taskId, status);
 
     try {
       this.git(['remote', 'get-url', 'origin']);
@@ -348,8 +369,9 @@ export class GitService implements IGitService {
         if (err instanceof NothingToPublish) {
           return { published: false, reason: `origin/${defaultBranch} already has task-${taskId} as it is here` };
         }
-        return { published: false, reason: `could not build the status commit: ${gitFailureReason(err)}` };
+        return { published: false, reason: `could not build the task commit: ${gitFailureReason(err)}` };
       }
+      if (reuseHead) commit = this.headIfSameCommit(commit, remoteRef) ?? commit;
 
       try {
         this.git(['push', '--quiet', 'origin', `${commit}:refs/heads/${defaultBranch}`]);
@@ -361,6 +383,19 @@ export class GitService implements IGitService {
       }
     }
     return { published: false, reason: `could not push to origin/${defaultBranch}: ${lastFailure}` };
+  }
+
+  /** O HEAD, quando ele e `base` mais a mesma arvore de `commit`. */
+  private headIfSameCommit(commit: string, base: string): string | undefined {
+    try {
+      const parents = this.git(['rev-list', '--parents', '-n', '1', 'HEAD']).trim().split(' ');
+      if (parents.length !== 2 || parents[1] !== this.git(['rev-parse', base]).trim()) return undefined;
+      const sameTree =
+        this.git(['rev-parse', 'HEAD^{tree}']).trim() === this.git(['rev-parse', `${commit}^{tree}`]).trim();
+      return sameTree ? parents[0] : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /**

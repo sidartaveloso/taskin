@@ -170,3 +170,89 @@ describe('GitService.publishTaskStatusChange - integration', () => {
     expect(existsSync(join(worktree, '.git'))).toBe(true);
   });
 });
+
+/**
+ * Contrato do `publishNewTask` (task-257): a task nova vai para o quadro como
+ * as mudancas de status, por sha sobre a ponta do remoto. A ref local da
+ * `defaultBranch` nunca e enviada.
+ */
+describe('GitService.publishNewTask - integration', () => {
+  let root: string;
+  let remote: string;
+  let main: string;
+  let worktree: string;
+
+  const NEW_FILE = 'TASKS/task-002-nova.md';
+  const MESSAGE = 'docs(TASKS): task-002 - Nova';
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'taskin-publish-new-')));
+    remote = join(root, 'remote.git');
+    main = join(root, 'main');
+    worktree = join(root, 'trabalho');
+
+    git(root, 'init', '--bare', '-b', 'develop', remote);
+    git(root, 'clone', remote, main);
+    configure(main);
+    git(main, 'checkout', '-b', 'develop');
+    mkdirSync(join(main, 'TASKS'), { recursive: true });
+    writeFileSync(join(main, TASK_FILE), taskContent('pending'));
+    git(main, 'add', '.');
+    git(main, 'commit', '-m', 'inicio');
+    git(main, 'push', '-u', 'origin', 'develop');
+
+    git(main, 'worktree', 'add', '-b', 'feat/trabalho', worktree, 'develop');
+    configure(worktree);
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const remoteFiles = (): string[] => git(remote, 'ls-tree', '-r', '--name-only', 'develop').split('\n');
+  const remoteSubjects = (): string[] => git(remote, 'log', '--format=%s', 'develop').split('\n');
+
+  it('publica a task nova a partir de uma branch de trabalho, sem levar o trabalho junto', async () => {
+    writeFileSync(join(worktree, 'trabalho.txt'), 'em andamento\n');
+    git(worktree, 'add', '.');
+    git(worktree, 'commit', '-m', 'trabalho em andamento');
+    writeFileSync(join(worktree, NEW_FILE), '# Task 002\n\n- Status: pending\n');
+    const service = new GitService(worktree);
+    await service.addAndCommit('TASKS/task-002-*.md', MESSAGE);
+    const head = git(worktree, 'rev-parse', 'HEAD');
+
+    const result = await service.publishNewTask('002', MESSAGE, 'develop');
+
+    expect(result).toEqual({ published: true });
+    expect(remoteFiles()).toContain(NEW_FILE);
+    expect(remoteFiles()).not.toContain('trabalho.txt');
+    expect(remoteSubjects()[0]).toBe(MESSAGE);
+    expect(git(worktree, 'rev-parse', 'HEAD')).toBe(head);
+  });
+
+  it('nao envia os commits que so a develop local tem', async () => {
+    writeFileSync(join(main, 'rascunho.txt'), 'ainda nao\n');
+    git(main, 'add', '.');
+    git(main, 'commit', '-m', 'rascunho local');
+    writeFileSync(join(main, NEW_FILE), '# Task 002\n\n- Status: pending\n');
+    const service = new GitService(main);
+    await service.addAndCommit('TASKS/task-002-*.md', MESSAGE);
+
+    const result = await service.publishNewTask('002', MESSAGE, 'develop');
+
+    expect(result).toEqual({ published: true });
+    expect(remoteFiles()).toContain(NEW_FILE);
+    expect(remoteSubjects()).not.toContain('rascunho local');
+  });
+
+  it('na develop em dia, envia o proprio HEAD, e a develop local termina igual ao remoto', async () => {
+    writeFileSync(join(main, NEW_FILE), '# Task 002\n\n- Status: pending\n');
+    const service = new GitService(main);
+    await service.addAndCommit('TASKS/task-002-*.md', MESSAGE);
+
+    const result = await service.publishNewTask('002', MESSAGE, 'develop');
+
+    expect(result).toEqual({ published: true });
+    expect(git(remote, 'rev-parse', 'develop')).toBe(git(main, 'rev-parse', 'HEAD'));
+  });
+});
