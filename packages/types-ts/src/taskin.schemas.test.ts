@@ -116,21 +116,21 @@ describe('Taskin Schemas', () => {
      */
     it('should keep the profile links a user registry carries', () => {
       const user = UserSchema.parse({
-        id: 'fernando-gatti',
-        name: 'Fernando Gatti',
-        email: 'contato@fernandogatti.com',
-        website: 'https://fernandogatti.com',
-        github: 'https://github.com/gattifernando',
-        linkedin: 'https://www.linkedin.com/in/gattifernando/',
+        id: 'bruno-castro',
+        name: 'Bruno Castro',
+        email: 'bruno@example.com',
+        website: 'https://example.com/bruno-castro',
+        github: 'https://example.com/github/bruno-castro',
+        linkedin: 'https://example.com/in/bruno-castro/',
       });
 
-      expect(user.github).toBe('https://github.com/gattifernando');
-      expect(user.linkedin).toBe('https://www.linkedin.com/in/gattifernando/');
-      expect(user.website).toBe('https://fernandogatti.com');
+      expect(user.github).toBe('https://example.com/github/bruno-castro');
+      expect(user.linkedin).toBe('https://example.com/in/bruno-castro/');
+      expect(user.website).toBe('https://example.com/bruno-castro');
     });
 
     it('should reject a profile link that is not a url', () => {
-      const notAUrl = { id: 'x', name: 'X', email: 'x@example.com', github: 'gattifernando' };
+      const notAUrl = { id: 'x', name: 'X', email: 'x@example.com', github: 'bruno-castro' };
 
       expect(() => UserSchema.parse(notAUrl)).toThrow();
     });
