@@ -1,6 +1,6 @@
 # 🧩 Task 270 — O Sandcastle segue o fluxo de Git: uma rodada por task, em branch própria, terminando em in-review
 
-- Status: pending
+- Status: in-progress
 - Type: chore
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
