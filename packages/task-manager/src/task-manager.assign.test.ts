@@ -1,6 +1,6 @@
 import { parseTaskId, type User } from '@opentask/taskin-types';
 import { describe, expect, it, vi } from 'vitest';
-import { ASSIGNEES_NOT_SUPPORTED, TaskManager } from './task-manager';
+import { ASSIGNEES_NOT_SUPPORTED, TaskManager, UNASSIGN_NOT_SUPPORTED } from './task-manager';
 import { createMockTask, createMockTaskProvider } from './task-manager.mock';
 import type { IUserRegistry } from './user-registry.types';
 
@@ -80,5 +80,58 @@ describe('TaskManager.assignTask', () => {
   it('num provider sem registro de usuarios, recusa com a frase propria', async () => {
     const manager = new TaskManager(createMockTaskProvider());
     await expect(manager.assignTask(parseTaskId('007'), 'ana')).rejects.toThrow(ASSIGNEES_NOT_SUPPORTED);
+  });
+
+  describe('com null, tira o responsavel', () => {
+    function montarComRetirada() {
+      const clearAssignee = vi.fn().mockResolvedValue(true);
+      const provider = { ...createMockTaskProvider(), userRegistry: registro([sidarta, ana]), clearAssignee };
+      vi.mocked(provider.findTask).mockResolvedValue(createMockTask({ id: parseTaskId('007'), assignee: sidarta }));
+      return { provider, clearAssignee, manager: new TaskManager(provider) };
+    }
+
+    it('pede ao provider que tire, e devolve a tarefa sem responsavel', async () => {
+      const { provider, clearAssignee, manager } = montarComRetirada();
+
+      const task = await manager.assignTask(parseTaskId('007'), null);
+
+      expect(task.assignee).toBeUndefined();
+      expect(clearAssignee).toHaveBeenCalledWith(expect.objectContaining({ id: '007' }));
+      // Nao passa pelo updateTask: la, responsavel ausente significa "nao mexa".
+      expect(provider.updateTask).not.toHaveBeenCalled();
+    });
+
+    it('recusa uma tarefa que nao existe', async () => {
+      const { provider, clearAssignee, manager } = montarComRetirada();
+      vi.mocked(provider.findTask).mockResolvedValue(undefined);
+
+      await expect(manager.assignTask(parseTaskId('999'), null)).rejects.toThrow(/999/);
+      expect(clearAssignee).not.toHaveBeenCalled();
+    });
+
+    it('num provider que nao sabe tirar, recusa com a frase propria', async () => {
+      const { manager } = montar();
+      await expect(manager.assignTask(parseTaskId('007'), null)).rejects.toThrow(UNASSIGN_NOT_SUPPORTED);
+    });
+  });
+
+  it.each(['unassigned', 'Unassigned', 'A definir', 'ninguém', '-'])(
+    'recusa "%s" como pessoa, apontando o --unassign em vez do taskin user add',
+    async (palavra) => {
+      const { provider, manager } = montar();
+
+      const recusa = manager.assignTask(parseTaskId('007'), palavra);
+
+      await expect(recusa).rejects.toThrow(/taskin assign 007 --unassign/);
+      await expect(recusa).rejects.not.toThrow(/taskin user add/);
+      expect(provider.updateTask).not.toHaveBeenCalled();
+    },
+  );
+
+  it('uma pessoa registrada com um nome desses continua sendo pessoa', async () => {
+    const none: User = { id: 'none', name: 'None', email: 'none@example.com' };
+    const { manager } = montar([sidarta, none]);
+
+    expect((await manager.assignTask(parseTaskId('007'), 'none')).assignee).toEqual(none);
   });
 });

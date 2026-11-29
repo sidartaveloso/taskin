@@ -442,10 +442,15 @@ export interface ITaskManager<TTask extends Task = Task> {
    * Ate a task-269 trocar o responsavel era editar a linha `Assignee` a mao,
    * sem conferencia nenhuma.
    *
+   * `null` tira o responsavel: a tarefa volta a ser de ninguem. E um valor
+   * proprio, e nao uma palavra como `unassigned`, para que o mesmo argumento
+   * nao seja ora uma pessoa, ora um comando.
+   *
    * @throws Error quando a pessoa nao esta no registro (dizendo como registrar),
-   *   a tarefa nao existe, ou o provider nao tem registro de usuarios
+   *   a tarefa nao existe, ou o provider nao tem registro de usuarios (ou, com
+   *   `null`, nao sabe tirar o responsavel)
    */
-  assignTask: (taskId: TaskId, assignee: string) => Promise<TTask>;
+  assignTask: (taskId: TaskId, assignee: string | null) => Promise<TTask>;
 
   /**
    * Mark a task as ready for review.

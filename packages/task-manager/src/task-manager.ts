@@ -64,6 +64,43 @@ export function assigneeNotRegistered(assignee: string): string {
   return `"${assignee}" is not in the user registry. Register them first with: taskin user add --name "${assignee}"`;
 }
 
+/**
+ * A frase para tirar o responsavel num provider que nao sabe faze-lo.
+ *
+ * @public
+ */
+export const UNASSIGN_NOT_SUPPORTED = 'This project’s provider cannot take the assignee off a task.';
+
+/**
+ * O que se escreve querendo dizer "ninguem". Nao e pessoa: sugerir
+ * `taskin user add --name "unassigned"` seria mandar registrar o marcador.
+ */
+const PALAVRAS_DE_NINGUEM = new Set([
+  'unassigned',
+  'nobody',
+  'none',
+  'tbd',
+  'to be defined',
+  'a definir',
+  'ninguem',
+  'ninguém',
+  'nao atribuido',
+  'não atribuído',
+  '-',
+  '–',
+  '—',
+]);
+
+/**
+ * A recusa de uma palavra que quer dizer "ninguem", com o caminho para tirar o
+ * responsavel. A mesma na CLI e no MCP.
+ *
+ * @public
+ */
+export function assigneeIsNobody(assignee: string, taskId: string): string {
+  return `"${assignee}" is not a person. To leave the task with no assignee, use: taskin assign ${taskId} --unassign (assign_task with assignee null).`;
+}
+
 /** Caixa e separadores nao contam: `sidarta-veloso` e `Sidarta Veloso` sao a mesma grafia. */
 const dobrar = (valor: string): string => valor.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -281,7 +318,9 @@ export class TaskManager<TTask extends Task = Task> implements ITaskManager<TTas
     return atualizada;
   }
 
-  async assignTask(taskId: TaskId, assignee: string): Promise<TTask> {
+  async assignTask(taskId: TaskId, assignee: string | null): Promise<TTask> {
+    if (assignee === null) return this.tirarResponsavel(taskId);
+
     const registro = (this.taskProvider as { userRegistry?: Pick<IUserRegistry, 'resolveUser' | 'getAllUsers'> })
       .userRegistry;
     if (!registro) throw new Error(ASSIGNEES_NOT_SUPPORTED);
@@ -290,12 +329,22 @@ export class TaskManager<TTask extends Task = Task> implements ITaskManager<TTas
     if (grafia === '') throw new Error('An assignee is required: a registered id or name.');
 
     const user = registro.resolveUser(grafia) ?? this.unicoQueDobra(registro.getAllUsers(), grafia);
+    if (!user && PALAVRAS_DE_NINGUEM.has(grafia.toLowerCase())) throw new Error(assigneeIsNobody(grafia, taskId));
     if (!user) throw new Error(assigneeNotRegistered(grafia));
 
     const task = await this.exigirTarefa(taskId);
     const atualizada = { ...task, assignee: user } as TTask;
     await this.taskProvider.updateTask(atualizada);
     return atualizada;
+  }
+
+  private async tirarResponsavel(taskId: TaskId): Promise<TTask> {
+    const provider = this.taskProvider as { clearAssignee?: (task: TTask) => Promise<boolean> };
+    if (typeof provider.clearAssignee !== 'function') throw new Error(UNASSIGN_NOT_SUPPORTED);
+
+    const task = await this.exigirTarefa(taskId);
+    await provider.clearAssignee(task);
+    return { ...task, assignee: undefined } as TTask;
   }
 
   /**
