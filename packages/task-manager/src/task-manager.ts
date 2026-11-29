@@ -5,6 +5,7 @@ import {
   type Task,
   type TaskId,
   type TaskStatus,
+  type User,
 } from '@opentask/taskin-types';
 import { descendentesDoGrupo, validarAninhamento } from './aninhar-grupos/index';
 import type { IGroupRegistry } from './group-registry.types';
@@ -27,6 +28,7 @@ import type {
   ITaskProvider,
   LintResult,
 } from './task-manager.types';
+import type { IUserRegistry } from './user-registry.types';
 import { validarDificuldade } from './validar-dificuldade/index';
 
 /**
@@ -44,6 +46,63 @@ export const GROUPS_NOT_SUPPORTED = 'This project’s provider does not support 
  * @public
  */
 export const NESTING_NOT_SUPPORTED = 'This project’s provider has task groups, but not groups inside groups.';
+
+/**
+ * A frase para trocar o responsavel num provider sem registro de usuarios.
+ *
+ * @public
+ */
+export const ASSIGNEES_NOT_SUPPORTED = 'This project’s provider has no user registry to validate assignees against.';
+
+/**
+ * A recusa de quem nao esta no registro, com o caminho para registrar. A mesma
+ * na CLI e no MCP.
+ *
+ * @public
+ */
+export function assigneeNotRegistered(assignee: string): string {
+  return `"${assignee}" is not in the user registry. Register them first with: taskin user add --name "${assignee}"`;
+}
+
+/**
+ * A frase para tirar o responsavel num provider que nao sabe faze-lo.
+ *
+ * @public
+ */
+export const UNASSIGN_NOT_SUPPORTED = 'This project’s provider cannot take the assignee off a task.';
+
+/**
+ * O que se escreve querendo dizer "ninguem". Nao e pessoa: sugerir
+ * `taskin user add --name "unassigned"` seria mandar registrar o marcador.
+ */
+const PALAVRAS_DE_NINGUEM = new Set([
+  'unassigned',
+  'nobody',
+  'none',
+  'tbd',
+  'to be defined',
+  'a definir',
+  'ninguem',
+  'ninguém',
+  'nao atribuido',
+  'não atribuído',
+  '-',
+  '–',
+  '—',
+]);
+
+/**
+ * A recusa de uma palavra que quer dizer "ninguem", com o caminho para tirar o
+ * responsavel. A mesma na CLI e no MCP.
+ *
+ * @public
+ */
+export function assigneeIsNobody(assignee: string, taskId: string): string {
+  return `"${assignee}" is not a person. To leave the task with no assignee, use: taskin assign ${taskId} --unassign (assign_task with assignee null).`;
+}
+
+/** Caixa e separadores nao contam: `sidarta-veloso` e `Sidarta Veloso` sao a mesma grafia. */
+const dobrar = (valor: string): string => valor.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Um id novo de grupo: `g-` e oito caracteres, como o `taskin group add` sempre gerou. @public */
 export function gerarIdDeGrupo(): GroupId {
@@ -257,6 +316,51 @@ export class TaskManager<TTask extends Task = Task> implements ITaskManager<TTas
     const atualizada = { ...task, difficulty } as TTask;
     await this.taskProvider.updateTask(atualizada);
     return atualizada;
+  }
+
+  async assignTask(taskId: TaskId, assignee: string | null): Promise<{ task: TTask; changed: boolean }> {
+    if (assignee === null) return this.tirarResponsavel(taskId);
+
+    const registro = (this.taskProvider as { userRegistry?: Pick<IUserRegistry, 'resolveUser' | 'getAllUsers'> })
+      .userRegistry;
+    if (!registro) throw new Error(ASSIGNEES_NOT_SUPPORTED);
+
+    const grafia = assignee.trim();
+    if (grafia === '') throw new Error('An assignee is required: a registered id or name.');
+
+    const user = registro.resolveUser(grafia) ?? this.unicoQueDobra(registro.getAllUsers(), grafia);
+    if (!user && PALAVRAS_DE_NINGUEM.has(grafia.toLowerCase())) throw new Error(assigneeIsNobody(grafia, taskId));
+    if (!user) throw new Error(assigneeNotRegistered(grafia));
+
+    const task = await this.exigirTarefa(taskId);
+    const atualizada = { ...task, assignee: user } as TTask;
+    // Quem a linha ja resolve (o nome de exibicao, por exemplo) ja e a pessoa.
+    if (task.assignee?.id === user.id) return { task: atualizada, changed: false };
+
+    await this.taskProvider.updateTask(atualizada);
+    return { task: atualizada, changed: true };
+  }
+
+  private async tirarResponsavel(taskId: TaskId): Promise<{ task: TTask; changed: boolean }> {
+    const provider = this.taskProvider as { clearAssignee?: (task: TTask) => Promise<boolean> };
+    if (typeof provider.clearAssignee !== 'function') throw new Error(UNASSIGN_NOT_SUPPORTED);
+
+    const task = await this.exigirTarefa(taskId);
+    const changed = await provider.clearAssignee(task);
+    return { task: { ...task, assignee: undefined } as TTask, changed };
+  }
+
+  /**
+   * A mesma tolerancia do `lint`: a grafia que dobra sobre exatamente uma
+   * pessoa e dela. Duas ou nenhuma, e ninguem — nada de adivinhar. A grafia
+   * que dobra para o vazio (so pontuacao, ou outro alfabeto) nao e de ninguem:
+   * ela casaria com todo nome que tambem dobra para o vazio.
+   */
+  private unicoQueDobra(users: User[], grafia: string): User | undefined {
+    const alvo = dobrar(grafia);
+    if (alvo === '') return undefined;
+    const achados = users.filter((u) => dobrar(u.id) === alvo || dobrar(u.name) === alvo);
+    return achados.length === 1 ? achados[0] : undefined;
   }
 
   async moveBefore(taskId: TaskId, targetId: TaskId): Promise<{ task: TTask; changed: number }> {

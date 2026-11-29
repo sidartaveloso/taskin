@@ -21,7 +21,7 @@ task: read those commits and continue from them instead of starting over.
 
 # Task
 
-You are RALPH — an autonomous coding agent. In this repository you play the
+You are an autonomous coding agent. In this repository you play the
 part of **whoever develops** in the Git flow of `docs/FLUXO-DE-GIT.md`: you
 take one task from `pending` to `in-review`, on the branch of the task, and
 stop there. Reviewing, pushing, integrating into `{{BASE_BRANCH}}` and marking
@@ -74,8 +74,9 @@ and do not configure credentials.
    `pnpm test` run once, at the end, inside the review (step 7).
 5. **Commit** — commit your work on this branch. One commit per package you
    changed, plus one for the documentation, when there is any. Each message MUST:
-   - Start with `RALPH:` prefix
-   - Name the task (`task-{{TASK}}`) and what the commit does
+   - Follow conventional commits, with the package as scope and the task at
+     the end: `feat(cli): what the commit does (task-{{TASK}})`. No agent name
+     or prefix: the commit belongs to the person who launched the run
    - List key decisions made, in the body
    - Note any blockers for whoever continues
 

@@ -177,6 +177,18 @@ export interface IGitService {
   publishNewTask(taskId: string, message: string, defaultBranch: string): Promise<TaskStatusPublishResult>;
 
   /**
+   * Publish any other change to an existing task — its assignee, for one — to
+   * `origin/<defaultBranch>`, with the given message.
+   *
+   * The same plumbing as {@link IGitService.publishNewTask}: only the task
+   * files travel, over a freshly fetched remote tip, pushed by sha.
+   * @param taskId - Task identifier (e.g., "014")
+   * @param message - Commit message
+   * @param defaultBranch - Remote branch that holds the board
+   */
+  publishTaskChange(taskId: string, message: string, defaultBranch: string): Promise<TaskStatusPublishResult>;
+
+  /**
    * Open the branch of a task: create it from the integration branch of the
    * remote, or switch to it when it already exists.
    *

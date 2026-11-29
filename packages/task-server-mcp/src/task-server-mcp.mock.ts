@@ -193,6 +193,13 @@ export class MockMCPTaskManager implements ITaskManager {
     return this.gravar(taskId, { difficulty });
   }
 
+  async assignTask(taskId: TaskId, assignee: string | null): Promise<{ task: Task; changed: boolean }> {
+    const task = this.gravar(taskId, {
+      assignee: assignee === null ? undefined : { id: assignee, name: assignee, email: `${assignee}@example.com` },
+    });
+    return { task, changed: true };
+  }
+
   private gravar(taskId: TaskId, campos: Partial<Task>): Task {
     const task = this.tasks.get(taskId);
     if (!task) throw new Error(`Task ${taskId} not found`);

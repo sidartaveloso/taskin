@@ -101,6 +101,11 @@ export const SUPERFICIES_DAS_OPERACOES = {
     mcp: { nome: 'move_group' },
     ws: { nome: 'move-group-to-bottom' },
   },
+  assignTask: {
+    cli: { nome: 'assign' },
+    mcp: { nome: 'assign_task' },
+    ws: { ausente: 'o quadro ainda nao tem o gesto de trocar o responsavel' },
+  },
   setDifficulty: { cli: { nome: 'difficulty' }, mcp: { nome: 'set_difficulty' }, ws: { nome: 'set-difficulty' } },
   createGroup: { cli: { nome: 'group create' }, mcp: { nome: 'create_group' }, ws: { nome: 'create-group' } },
   nestGroup: { cli: { nome: 'group nest' }, mcp: { nome: 'nest_group' }, ws: { nome: 'nest-group' } },

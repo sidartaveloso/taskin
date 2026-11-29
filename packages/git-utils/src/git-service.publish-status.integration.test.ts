@@ -245,6 +245,21 @@ describe('GitService.publishNewTask - integration', () => {
     expect(remoteSubjects()).not.toContain('rascunho local');
   });
 
+  it('publishTaskChange publica a mudanca de uma task existente com a mensagem dada (task-269)', async () => {
+    writeFileSync(join(worktree, 'trabalho.txt'), 'em andamento\n');
+    writeFileSync(join(worktree, TASK_FILE), '# Task 001\n\n- Status: pending\n- Assignee: anasouza\n');
+    const service = new GitService(worktree);
+    const message = 'docs(TASKS): task-001 - assign to anasouza';
+    await service.addAndCommit('TASKS/task-001-*.md', message);
+
+    const result = await service.publishTaskChange('001', message, 'develop');
+
+    expect(result).toEqual({ published: true });
+    expect(remoteSubjects()[0]).toBe(message);
+    expect(git(remote, 'show', `develop:${TASK_FILE}`)).toContain('Assignee: anasouza');
+    expect(remoteFiles()).not.toContain('trabalho.txt');
+  });
+
   it('na develop em dia, envia o proprio HEAD, e a develop local termina igual ao remoto', async () => {
     writeFileSync(join(main, NEW_FILE), '# Task 002\n\n- Status: pending\n');
     const service = new GitService(main);

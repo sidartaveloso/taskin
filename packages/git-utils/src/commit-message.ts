@@ -145,3 +145,41 @@ export function buildTaskStatusCommitMessage(options: TaskStatusCommitMessageOpt
 
   return appendCiSkipTag(subject, options.ciSkipTag);
 }
+
+const ASSIGNEE_SUBJECTS: Record<CommitLanguage, (taskId: string, assignee: string | null) => string> = {
+  en: (taskId, assignee) =>
+    assignee === null
+      ? `docs(TASKS): task-${taskId} - unassign`
+      : `docs(TASKS): task-${taskId} - assign to ${assignee}`,
+  'pt-BR': (taskId, assignee) =>
+    assignee === null
+      ? `docs(TASKS): task-${taskId} - tira o responsável`
+      : `docs(TASKS): task-${taskId} - atribui a ${assignee}`,
+};
+
+/**
+ * Options for {@link buildTaskAssigneeCommitMessage}.
+ *
+ * @public
+ */
+export interface TaskAssigneeCommitMessageOptions {
+  /** Normalized task id, e.g. `269`. */
+  taskId: string;
+  /** Registry id of the new assignee; `null` when the task is left with nobody. */
+  assignee: string | null;
+  /** Tag to append. Defaults to {@link DEFAULT_CI_SKIP_TAG}; empty means none. */
+  ciSkipTag?: string;
+  /** Language of the subject. Defaults to {@link DEFAULT_COMMIT_LANGUAGE}. */
+  language?: CommitLanguage;
+}
+
+/**
+ * The commit message for a change of assignee (`taskin assign`, task-269).
+ *
+ * @public
+ */
+export function buildTaskAssigneeCommitMessage(options: TaskAssigneeCommitMessageOptions): string {
+  const subject = ASSIGNEE_SUBJECTS[resolveCommitLanguage(options.language)](options.taskId, options.assignee);
+
+  return appendCiSkipTag(subject, options.ciSkipTag);
+}

@@ -61,6 +61,8 @@ taskin priority 042 --before 017   # Ou relativo: logo antes (ou --after) de out
 taskin priority 042 --top          # Ou ao topo (ou --bottom) — do próprio grupo, se agrupada
 taskin group move g-cli --top      # O grupo inteiro: --top, --bottom, --before/--after de task ou grupo
 taskin difficulty 042 3            # Pontua de 1 (trivial) a 5 (muito difícil) — a fila do --unscored
+taskin assign 042 ana-souza        # Troca o responsável: id, nome ou grafia que o registro de usuários resolve
+taskin assign 042 --unassign       # Ou deixa a task sem responsável
 taskin config --labs estimate      # O estimate é labs: só roda no projeto que liga
 taskin estimate --rinha            # (beta) Jev x Laya contra as notas que você já deu; salva o placar
 taskin estimate                    # Sugere a nota das tasks abertas sem nota, sem gravar
@@ -160,6 +162,7 @@ taskin mcp-server --debug
 - `move_group`: Move um grupo inteiro — `before`, `after`, `top` ou `bottom` (só quando o provider tem grupos)
 - `set_priority`: Dá o lugar da tarefa na fila — `priority`, `before`, `after`, `top` ou `bottom`
 - `set_difficulty`: Pontua a tarefa, de 1 (trivial) a 5 (muito difícil)
+- `assign_task`: Troca o responsável, conferido contra o registro de usuários; `assignee: null` tira
 - `prioritize_tasks`: Numera todas de uma vez
 - `start_task`: Inicia uma tarefa (muda status para in-progress)
 - `finish_task`: Finaliza uma tarefa (muda status para done)

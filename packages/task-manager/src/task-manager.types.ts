@@ -435,6 +435,28 @@ export interface ITaskManager<TTask extends Task = Task> {
   setDifficulty: (taskId: TaskId, difficulty: number) => Promise<TTask>;
 
   /**
+   * Troca o responsavel da tarefa, conferido contra o registro de usuarios.
+   *
+   * Aceita o id, o nome, ou uma grafia que dobra sobre exatamente uma pessoa
+   * registrada (caixa e separadores nao contam), e grava o usuario canonico.
+   * Ate a task-269 trocar o responsavel era editar a linha `Assignee` a mao,
+   * sem conferencia nenhuma.
+   *
+   * `null` tira o responsavel: a tarefa volta a ser de ninguem. E um valor
+   * proprio, e nao uma palavra como `unassigned`, para que o mesmo argumento
+   * nao seja ora uma pessoa, ora um comando.
+   *
+   * `changed` diz se a tarefa foi escrita: atribuir a quem ja e o responsavel,
+   * ou tirar de quem ja nao tem, nao escreve nada. E o contrato que responde,
+   * para que a CLI e o MCP decidam o commit e a publicacao pela mesma resposta.
+   *
+   * @throws Error quando a pessoa nao esta no registro (dizendo como registrar),
+   *   a tarefa nao existe, ou o provider nao tem registro de usuarios (ou, com
+   *   `null`, nao sabe tirar o responsavel)
+   */
+  assignTask: (taskId: TaskId, assignee: string | null) => Promise<{ task: TTask; changed: boolean }>;
+
+  /**
    * Mark a task as ready for review.
    * Transitions the task from 'in-progress' to 'in-review' status.
    * @param taskId - The unique identifier of the task

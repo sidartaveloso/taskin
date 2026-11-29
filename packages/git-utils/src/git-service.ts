@@ -338,6 +338,10 @@ export class GitService implements IGitService {
     return this.publishTaskFiles(taskId, message, defaultBranch, true);
   }
 
+  async publishTaskChange(taskId: string, message: string, defaultBranch: string): Promise<TaskStatusPublishResult> {
+    return this.publishTaskFiles(taskId, message, defaultBranch, true);
+  }
+
   /**
    * Publica os arquivos da task em `origin/<defaultBranch>`, num commit montado
    * sobre a ponta do remoto e enviado por sha. Nunca envia a ref local da

@@ -19,6 +19,7 @@ describe('start command - auto-commit logic (unit)', () => {
       commitTaskStatusChangeOnBranch: vi.fn().mockResolvedValue(true),
       publishTaskStatusChange: vi.fn().mockResolvedValue({ published: true }),
       publishNewTask: vi.fn().mockResolvedValue({ published: true }),
+      publishTaskChange: vi.fn().mockResolvedValue({ published: true }),
       openTaskBranch: vi
         .fn()
         .mockResolvedValue({ outcome: 'created', branch: 'feat/task-001', from: 'origin/develop' }),

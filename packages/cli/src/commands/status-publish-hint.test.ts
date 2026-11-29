@@ -26,6 +26,7 @@ function createMockGitService(statusCommitted: boolean): IGitService {
     commitTaskStatusChangeOnBranch: vi.fn().mockResolvedValue(statusCommitted),
     publishTaskStatusChange: vi.fn().mockResolvedValue({ published: true }),
     publishNewTask: vi.fn().mockResolvedValue({ published: true }),
+    publishTaskChange: vi.fn().mockResolvedValue({ published: true }),
     openTaskBranch: vi.fn().mockResolvedValue({ outcome: 'created', branch: 'feat/task-001', from: 'origin/develop' }),
     hasUncommittedChanges: vi.fn().mockResolvedValue(false),
     getCurrentBranch: vi.fn().mockResolvedValue('main'),

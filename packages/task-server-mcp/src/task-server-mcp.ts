@@ -42,6 +42,7 @@ import type {
   MCPTool,
   MCPToolCallParams,
   MCPToolCallResult,
+  TaskAssigneeChangeHook,
   TaskStatusChangeHook,
 } from './task-server-mcp.types.js';
 
@@ -86,6 +87,7 @@ function tarefaAlterada(
     difficulty?: number;
   },
   extra: Record<string, unknown> = {},
+  assignee?: string | null,
 ): MCPToolCallResult {
   const { id, title, status, type, groupId, order, difficulty } = task;
   return {
@@ -93,7 +95,20 @@ function tarefaAlterada(
       {
         type: 'text' as const,
         text: JSON.stringify(
-          { success: true, task: { id, title, status, type, groupId, priority: order, difficulty }, ...extra },
+          {
+            success: true,
+            task: {
+              id,
+              title,
+              status,
+              type,
+              groupId,
+              priority: order,
+              difficulty,
+              ...(assignee !== undefined && { assignee }),
+            },
+            ...extra,
+          },
           null,
           2,
         ),
@@ -120,7 +135,7 @@ function invalidTaskId(raw: unknown): MCPToolCallResult {
 export class TaskMCPServer implements ITaskMCPServer {
   private server: Server;
   private taskManager: ITaskManager;
-  private config: Required<Omit<MCPServerConfig, 'onStatusChange'>>;
+  private config: Required<Omit<MCPServerConfig, 'onStatusChange' | 'onAssigneeChange'>>;
   /**
    * Injected side effect for status-changing tools. Undefined when the host
    * wires no automation (e.g. a plain programmatic embed), in which case
@@ -128,10 +143,13 @@ export class TaskMCPServer implements ITaskMCPServer {
    * behavior.
    */
   private onStatusChange?: TaskStatusChangeHook;
+  /** O mesmo, para o `assign_task`: sem ele, a ferramenta so grava a tarefa. */
+  private onAssigneeChange?: TaskAssigneeChangeHook;
 
   constructor(config: MCPServerConfig) {
     this.taskManager = config.taskManager;
     this.onStatusChange = config.onStatusChange;
+    this.onAssigneeChange = config.onAssigneeChange;
     this.config = {
       name: 'taskin-mcp-server',
       version: '1.0.0',
@@ -309,6 +327,22 @@ export class TaskMCPServer implements ITaskMCPServer {
             },
           },
           required: ['taskId'],
+        },
+      },
+      {
+        name: 'assign_task',
+        description:
+          'Change who a task is assigned to. Takes a registered id, a display name, or a spelling the user registry resolves, and stores the canonical id. Someone outside the registry is refused — register them with `taskin user add`. Pass `assignee: null` to leave the task with no assignee.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            taskId: TASK_ID_PROPERTY,
+            assignee: {
+              type: ['string', 'null'],
+              description: 'Registered user id or name; null takes the assignee off the task',
+            },
+          },
+          required: ['taskId', 'assignee'],
         },
       },
       {
@@ -512,6 +546,9 @@ export class TaskMCPServer implements ITaskMCPServer {
         case 'set_difficulty':
           return await this.handleSetDifficulty(params.arguments ?? {});
 
+        case 'assign_task':
+          return await this.handleAssignTask(params.arguments ?? {});
+
         case 'start_task': {
           const taskId = readTaskId(params.arguments?.taskId);
           return taskId ? await this.handleStartTask(taskId) : invalidTaskId(params.arguments?.taskId);
@@ -637,6 +674,17 @@ export class TaskMCPServer implements ITaskMCPServer {
       await this.onStatusChange({ taskId, status });
     } catch (error) {
       this.log('onStatusChange hook failed:', error);
+    }
+  }
+
+  /** Como `notifyStatusChange`: a troca ja foi gravada, a falha do gancho so e registrada. */
+  private async notifyAssigneeChange(taskId: TaskId, assignee: string | null): Promise<void> {
+    if (!this.onAssigneeChange) return;
+
+    try {
+      await this.onAssigneeChange({ taskId, assignee });
+    } catch (error) {
+      this.log('onAssigneeChange hook failed:', error);
     }
   }
 
@@ -988,6 +1036,21 @@ Let me start by marking the task as done using the finish_task tool.`,
       );
     }
     return tarefaAlterada(await this.taskManager.setDifficulty(taskId, args.difficulty));
+  }
+
+  private async handleAssignTask(args: Record<string, unknown>): Promise<MCPToolCallResult> {
+    const taskId = readTaskId(args.taskId);
+    if (!taskId) return invalidTaskId(args.taskId);
+
+    if (typeof args.assignee !== 'string' && args.assignee !== null) {
+      return recusa(
+        `Invalid assignee: ${JSON.stringify(args.assignee)}. Use a registered user id or name, or null for nobody.`,
+      );
+    }
+    const { task, changed } = await this.taskManager.assignTask(taskId, args.assignee);
+    const assignee = task.assignee?.id ?? null;
+    if (changed) await this.notifyAssigneeChange(task.id, assignee);
+    return tarefaAlterada(task, { changed }, assignee);
   }
 
   private async handleListTasks(args: Record<string, unknown>): Promise<MCPToolCallResult> {

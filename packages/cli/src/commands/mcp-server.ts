@@ -7,7 +7,7 @@ import { TaskMCPServer } from '@opentask/taskin-task-server-mcp';
 import chalk from 'chalk';
 import path from 'path';
 import { colors } from '../lib/colors.js';
-import { createMcpStatusCommitHook } from '../lib/mcp-status-hook/index.js';
+import { createMcpAssigneeCommitHook, createMcpStatusCommitHook } from '../lib/mcp-status-hook/index.js';
 import { requireTaskinProject } from '../lib/project-check.js';
 import { resolveTaskProvider } from '../lib/provider-factory/index.js';
 import { defineCommand } from './define-command/index.js';
@@ -73,6 +73,8 @@ async function startMCPServer(options: MCPServerOptions): Promise<void> {
     // it (task-066). Undefined when the project does not auto-commit — then the
     // MCP path is a pure status change, exactly like the CLI in that project.
     const onStatusChange = createMcpStatusCommitHook({ monorepoRoot });
+    // O mesmo para o `assign_task`: o commit e a publicacao do `taskin assign` (task-269).
+    const onAssigneeChange = createMcpAssigneeCommitHook({ monorepoRoot });
 
     const mcpServer = new TaskMCPServer({
       taskManager: manager,
@@ -80,6 +82,7 @@ async function startMCPServer(options: MCPServerOptions): Promise<void> {
       version: '1.0.0',
       debug,
       onStatusChange,
+      onAssigneeChange,
     });
 
     aviso('Starting MCP server over stdio...');
