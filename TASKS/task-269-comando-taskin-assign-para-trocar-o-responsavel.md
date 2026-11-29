@@ -1,6 +1,6 @@
 # 🧩 Task 269 — Comando taskin assign para trocar o responsável, validado contra o registro de usuários
 
-- Status: pending
+- Status: in-progress
 - Type: feat
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
