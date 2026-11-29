@@ -116,6 +116,7 @@ and do not configure credentials.
 - Work on **this task only**.
 - Stay on the branch you are on. Do not create, switch, merge or rebase branches, and do not push.
 - Do not ask for review until you have committed the work and the checks pass.
+- Commits are authored by the person who launched the run. Do not add `Co-Authored-By`, "Generated with" or any other attribution line to commit messages.
 - Do not leave commented-out code or TODO comments in committed code.
 - If you are blocked (missing context, failing tests you cannot fix, external dependency), write it in the task file under `## Notes`, commit, and stop — do not ask for review.
 

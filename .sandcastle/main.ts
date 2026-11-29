@@ -292,6 +292,19 @@ const resultado = await run({
 diz(`\nrodada: ${resultado.iterations.length} iteracao(oes), ${resultado.commits.length} commit(s) em ${BRANCH}`);
 for (const commit of resultado.commits) diz(`  ${commit.sha.slice(0, 8)}`);
 
+// A autoria e de quem lancou a rodada. A imagem desliga a atribuicao do Claude
+// Code e o prompt repete a regra; isto aqui e a conferencia, para o caso de as
+// duas falharem.
+const atribuidos = resultado.commits.filter((commit) =>
+  /^(co-authored-by:|.*generated with)/im.test(git('log', '-1', '--format=%B', commit.sha)),
+);
+if (atribuidos.length > 0) {
+  diz(
+    `rodada: ${atribuidos.length} commit(s) com linha de atribuicao do agente ` +
+      `(${atribuidos.map((commit) => commit.sha.slice(0, 8)).join(', ')}). Reescreva as mensagens antes de enviar.`,
+  );
+}
+
 if (resultado.preservedWorktreePath) {
   diz(`rodada: a worktree ficou em ${resultado.preservedWorktreePath}, com mudancas nao commitadas.`);
 }
