@@ -1,6 +1,6 @@
 # 🧩 Task 265 — Hooks de review com padrão embutido, sem configuração por projeto
 
-- Status: in-progress
+- Status: in-review
 - Type: feat
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
