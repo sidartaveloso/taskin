@@ -86,6 +86,7 @@ function tarefaAlterada(
     difficulty?: number;
   },
   extra: Record<string, unknown> = {},
+  assignee?: string,
 ): MCPToolCallResult {
   const { id, title, status, type, groupId, order, difficulty } = task;
   return {
@@ -93,7 +94,11 @@ function tarefaAlterada(
       {
         type: 'text' as const,
         text: JSON.stringify(
-          { success: true, task: { id, title, status, type, groupId, priority: order, difficulty }, ...extra },
+          {
+            success: true,
+            task: { id, title, status, type, groupId, priority: order, difficulty, ...(assignee && { assignee }) },
+            ...extra,
+          },
           null,
           2,
         ),
@@ -312,6 +317,19 @@ export class TaskMCPServer implements ITaskMCPServer {
         },
       },
       {
+        name: 'assign_task',
+        description:
+          'Change who a task is assigned to. Takes a registered id, a display name, or a spelling the user registry resolves, and stores the canonical id. Someone outside the registry is refused — register them with `taskin user add`.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            taskId: TASK_ID_PROPERTY,
+            assignee: { type: 'string', description: 'Registered user id or name' },
+          },
+          required: ['taskId', 'assignee'],
+        },
+      },
+      {
         name: 'set_difficulty',
         description: `Score how hard one task is, from ${DIFICULDADE_MINIMA} (trivial) to ${DIFICULDADE_MAXIMA} (very hard). Use it on what \`list_tasks\` with \`unscored: true\` returns. A score is corrected by scoring again; there is no way to clear it.`,
         inputSchema: {
@@ -511,6 +529,9 @@ export class TaskMCPServer implements ITaskMCPServer {
 
         case 'set_difficulty':
           return await this.handleSetDifficulty(params.arguments ?? {});
+
+        case 'assign_task':
+          return await this.handleAssignTask(params.arguments ?? {});
 
         case 'start_task': {
           const taskId = readTaskId(params.arguments?.taskId);
@@ -988,6 +1009,17 @@ Let me start by marking the task as done using the finish_task tool.`,
       );
     }
     return tarefaAlterada(await this.taskManager.setDifficulty(taskId, args.difficulty));
+  }
+
+  private async handleAssignTask(args: Record<string, unknown>): Promise<MCPToolCallResult> {
+    const taskId = readTaskId(args.taskId);
+    if (!taskId) return invalidTaskId(args.taskId);
+
+    if (typeof args.assignee !== 'string') {
+      return recusa(`Invalid assignee: ${JSON.stringify(args.assignee)}. Use a registered user id or name.`);
+    }
+    const task = await this.taskManager.assignTask(taskId, args.assignee);
+    return tarefaAlterada(task, {}, task.assignee?.id);
   }
 
   private async handleListTasks(args: Record<string, unknown>): Promise<MCPToolCallResult> {

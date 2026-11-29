@@ -109,6 +109,10 @@ export class MockTaskManager implements ITaskManager {
     return buildTask(taskId, { difficulty });
   }
 
+  async assignTask(taskId: TaskId, assignee: string): Promise<Task> {
+    return buildTask(taskId, { assignee: { id: assignee, name: assignee, email: `${assignee}@example.com` } });
+  }
+
   async reviewTask(taskId: TaskId): Promise<Task> {
     return buildTask(taskId, { status: 'in-review' });
   }
