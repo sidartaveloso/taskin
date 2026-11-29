@@ -75,9 +75,12 @@ export function classifyAssignee(
   }
 
   const folded = fold(trimmed);
-  const matches = registry
-    .getAllUsers()
-    .filter((candidate) => fold(candidate.id) === folded || fold(candidate.name) === folded);
+  // O que dobra para o vazio (so pontuacao, ou outro alfabeto) nao e de
+  // ninguem: casaria com todo nome que tambem dobra para o vazio.
+  const matches =
+    folded === ''
+      ? []
+      : registry.getAllUsers().filter((candidate) => fold(candidate.id) === folded || fold(candidate.name) === folded);
   const [onlyMatch] = matches;
 
   if (onlyMatch && matches.length === 1) {
