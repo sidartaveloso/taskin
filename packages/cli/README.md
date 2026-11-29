@@ -121,7 +121,10 @@ Taskin is built as a modular ecosystem. Besides the CLI, you can use individual 
   - `-f, --force` - Open the task branch even with uncommitted changes
   - `--dry-run` - Show the branch and the status commit without changing anything
 - `taskin pause <id>` - Pause work on a task (auto-commits work in progress)
-- `taskin review <id>` - Mark a task as ready for review
+- `taskin review <id>` - Run the review checks and mark the task as ready for review. Without `hooks.review` in `.taskin.json`, runs the built-in hooks: requires a clean working tree, `git fetch origin`, the `lint`, `typecheck` and `test` scripts the root `package.json` has (with the detected package manager: pnpm, npm, yarn or bun), and `git push -u origin HEAD`. Skipped steps are listed with the reason
+  - `--skip-checks` - Skip the checks
+  - `--dry-run` - Show what would run
+  - Declaring `hooks.review` replaces the built-in hooks; `hookConfig.defaultHooks: false` turns them off
 - `taskin finish <id>` - Complete a task (suggests commits)
 
 `new`, `start`, `review` and `finish` each accept `--no-skip-ci`. See

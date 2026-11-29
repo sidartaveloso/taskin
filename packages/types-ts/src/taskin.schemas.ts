@@ -672,6 +672,14 @@ export const HookSettingsSchema = z.object({
   timeout: z.number().int().positive().default(300000),
   /** Working directory */
   cwd: z.string().optional(),
+  /**
+   * Run the built-in hooks of a command when the project declares none for
+   * it. Today that is `taskin review`: without `hooks.review`, it fetches,
+   * requires a clean working tree, runs the `lint`, `typecheck` and `test`
+   * scripts the root `package.json` has, and pushes the branch. `false` turns
+   * the built-in hooks off; declaring `hooks.review` replaces them.
+   */
+  defaultHooks: z.boolean().default(true),
 });
 
 /**

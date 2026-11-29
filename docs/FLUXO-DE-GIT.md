@@ -103,7 +103,7 @@ Num repositório de uma pessoa só, os três papéis são dela, mas os passos e 
 | --- | --- | --- |
 | Criar a task | Sincroniza com o remoto antes de numerar, cria o arquivo em `TASKS/` e envia para a branch do quadro. | Rodar `taskin new`; até a versão 5.3.1, **com a branch do quadro em checkout** (ver [Limites conhecidos](#limites-conhecidos)). Nunca escrever o `.md` à mão. |
 | Começar | Com a `develop` em checkout, busca o remoto, cria a branch da task (`feat/task-NNN`, `fix/task-NNN`, pelo tipo) a partir da `origin/develop` e muda para ela; se a branch já existe, só muda. Grava `in-progress` nela e publica no quadro. | Rodar `taskin start NNN` com a árvore limpa. Ver [A branch da task](#a-branch-da-task). |
-| Pedir revisão | Roda os hooks de `review` (as verificações que o repositório configurou), grava `in-review` e publica no quadro. | Avisar quem integra e parar. |
+| Pedir revisão | Roda os hooks de `review`, grava `in-review` e publica no quadro. Sem `hooks.review` na configuração, roda o padrão embutido: busca o remoto, pede a árvore limpa, roda os scripts `lint`, `typecheck` e `test` que o `package.json` tiver e envia a branch. Ver [As verificações da revisão](#as-verificações-da-revisão). | Avisar quem integra e parar. |
 | Revisar | — | Ler, rodar as verificações e registrar o resultado. |
 | Integrar | — | Atualizar a `develop` local e mesclar a branch da task nela, com merge commit. Ver [Integrar](#integrar). |
 | Promover | — | `cherry-pick` do merge da task na `staging`, com a mensagem final e a tag. Ver [Promover](#promover). |
@@ -140,17 +140,12 @@ Todo mundo que desenvolve pode enviar para a `develop`. É o caso mais simples.
 
 ```json
 {
-  "automation": { "level": "assisted", "autoSync": true, "defaultBranch": "develop" },
-  "hooks": {
-    "review": {
-      "pre": ["git fetch origin", "git status --porcelain"],
-      "during": ["pnpm lint", "pnpm typecheck", "pnpm test"],
-      "post": ["git push origin HEAD"]
-    }
-  },
-  "hookConfig": { "baseBranch": "develop", "continueOnError": false }
+  "automation": { "level": "assisted", "autoSync": true, "defaultBranch": "develop" }
 }
 ```
+
+Não é preciso declarar hooks: o `taskin review` já roda as verificações do repositório. Ver
+[As verificações da revisão](#as-verificações-da-revisão).
 
 ### Repositório público, com pull requests
 
@@ -270,7 +265,44 @@ O `taskin start NNN` abre a branch da task. Você não cria a branch à mão.
 - **Opções.** `--base <branch>` escolhe outra base e abre a branch de qualquer lugar; `--no-branch` mantém a
   branch atual; `--force` leva junto as alterações não commitadas; `--dry-run` mostra a branch e a base sem criar.
 - **Sem upstream.** A branch nasce sem apontar para a `develop` do remoto. O primeiro envio é
-  `git push -u origin HEAD`, que o hook `post` do `review` costuma fazer.
+  `git push -u origin HEAD`, que o `taskin review` faz.
+
+## As verificações da revisão
+
+O `taskin review NNN` roda as verificações antes de gravar `in-review`. Sem `hooks.review` no `.taskin.json`, ele
+usa o padrão embutido:
+
+| Ordem | O que faz | Quando pula |
+| --- | --- | --- |
+| 1 | Confere que a árvore de trabalho está limpa. Com alteração não commitada, recusa e lista os arquivos. | — |
+| 2 | `git fetch origin` | sem o remoto `origin` |
+| 3 | Os scripts `lint`, `typecheck` e `test` do `package.json` da raiz, nessa ordem | o script não existe, ou não há `package.json` |
+| 4 | Grava `in-review` e publica no quadro | — |
+| 5 | `git push -u origin HEAD` | sem o remoto `origin` |
+
+- **Gerenciador de pacotes.** Vem do campo `packageManager` do `package.json`; sem ele, do lockfile
+  (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `package-lock.json`); sem lockfile, npm.
+- **O que foi pulado aparece na saída**, com o motivo. Um script que falha barra a revisão: a task continua
+  `in-progress` e a branch não é enviada.
+- **Sem rebase.** O padrão não reescreve a sua branch. Se o repositório quer a branch atualizada sobre a `develop`
+  antes da revisão, declare isso em `hooks.review`.
+- **Para trocar**, declare `hooks.review`: a partir daí só ele vale, e nada do padrão roda.
+
+```json
+{
+  "hooks": {
+    "review": {
+      "pre": ["git fetch origin", "git pull --rebase origin {{baseBranch}}"],
+      "during": ["make check"],
+      "post": ["git push origin HEAD"]
+    }
+  },
+  "hookConfig": { "baseBranch": "develop" }
+}
+```
+
+- **Para desligar** sem declarar nada no lugar: `"hookConfig": { "defaultHooks": false }`.
+- **Para ver sem rodar:** `taskin review NNN --dry-run`.
 
 ## Integrar
 
@@ -358,6 +390,7 @@ Em 28/11/2026, num repositório de teste com um remoto e dois clones, com o task
 | `taskin start` numa branch da task | `in-progress` na branch e publicado na `origin/develop` |
 | `taskin start` na `develop` (task-261, em 29/11/2026, nos testes de integração) | a branch da task criada a partir da `origin/develop`, com o `in-progress` nela; a `develop` local intacta |
 | `taskin review` com hooks `pre`, `during` e `post` | os hooks rodaram na ordem, `in-review` publicado e a branch enviada |
+| `taskin review` sem `hooks.review` (task-265, em 29/11/2026, nos testes de integração) | rodou os scripts que existiam, disse quais pulou, gravou `in-review` e enviou a branch |
 | integração com merge commit e promoção por `cherry-pick -m 1`, com tag e `push --atomic` | um commit na `staging`, com a tag, só com o trabalho da task |
 | `taskin finish` na `develop` | `done` publicado na `origin/develop` |
 | lançamento com `git merge --ff-only origin/staging` | a `main` avançou para a `staging` |

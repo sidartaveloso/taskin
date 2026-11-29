@@ -1,6 +1,6 @@
 # 🧩 Task 265 — Hooks de review com padrão embutido, sem configuração por projeto
 
-- Status: pending
+- Status: in-review
 - Type: feat
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
@@ -13,10 +13,10 @@ Proposta: sem `hooks.review` na configuração, o `review` roda um padrão embut
 
 ## Acceptance criteria
 
-- [ ] Teste: sem `hooks.review`, o `review` roda os scripts que existem e pula os que não existem, dizendo quais pulou
-- [ ] Teste: com `hooks.review` declarado, só ele vale
-- [ ] Um jeito explícito de desligar o padrão
-- [ ] O gerenciador de pacotes é detectado (pnpm, npm, yarn, bun)
-- [ ] O guia deixa de pedir o bloco de hooks para o caso comum
+- [x] Teste: sem `hooks.review`, o `review` roda os scripts que existem e pula os que não existem, dizendo quais pulou
+- [x] Teste: com `hooks.review` declarado, só ele vale
+- [x] Um jeito explícito de desligar o padrão
+- [x] O gerenciador de pacotes é detectado (pnpm, npm, yarn, bun)
+- [x] O guia deixa de pedir o bloco de hooks para o caso comum
 
 Registrada em 28/11/2026, a partir do ensaio do guia do fluxo de Git (task-256) e do uso do próprio taskin no dia. Dados inventados.

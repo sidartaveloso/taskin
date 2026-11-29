@@ -120,6 +120,8 @@ describe('mudanca de status numa worktree', () => {
 
     it('review publica o in-review', async () => {
       await startTask('001', { sound: false });
+      // O start regrava o registro de usuarios; o padrao do review pede a arvore limpa.
+      git(worktree, 'commit', '-am', 'registro de usuarios');
 
       await reviewTask('001', { sound: false, skipChecks: true });
 
