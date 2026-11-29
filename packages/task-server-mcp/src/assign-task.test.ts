@@ -14,7 +14,10 @@ function montar() {
     resolveUser: (v) => (v === ana.id || v === ana.name ? ana : undefined),
     getAllUsers: () => [ana],
   };
-  const provider: ITaskProvider & { userRegistry: typeof userRegistry } = {
+  const provider: ITaskProvider & {
+    userRegistry: typeof userRegistry;
+    clearAssignee: (task: Task) => Promise<boolean>;
+  } = {
     initialize: async () => {},
     findTask: async (id) => porId.get(String(id)),
     getAllTasks: async () => [...porId.values()],
@@ -26,6 +29,10 @@ function montar() {
     },
     lint: async () => ({ valid: true, issues: [], errorCount: 0, warningCount: 0, infoCount: 0 }),
     userRegistry,
+    clearAssignee: async (t) => {
+      porId.set(String(t.id), { ...t, assignee: undefined });
+      return true;
+    },
   };
   return { servidor: new TaskMCPServer({ taskManager: new TaskManager(provider) }), porId };
 }
@@ -61,5 +68,33 @@ describe('assign_task', () => {
 
     expect(r.isError).toBe(true);
     expect(texto(r)).toMatch(/assignee/i);
+  });
+
+  it('com assignee null, tira o responsavel', async () => {
+    const { servidor, porId } = montar();
+    await servidor.callTool({ name: 'assign_task', arguments: { taskId: '001', assignee: 'anasouza' } });
+
+    const r = await servidor.callTool({ name: 'assign_task', arguments: { taskId: '001', assignee: null } });
+
+    expect(r.isError).toBeFalsy();
+    expect(porId.get('001')?.assignee).toBeUndefined();
+    expect(JSON.parse(texto(r)).task.assignee).toBeNull();
+  });
+
+  it('recusa "unassigned" como pessoa, apontando o assignee null', async () => {
+    const { servidor } = montar();
+
+    const r = await servidor.callTool({ name: 'assign_task', arguments: { taskId: '001', assignee: 'unassigned' } });
+
+    expect(r.isError).toBe(true);
+    expect(texto(r)).toContain('assignee null');
+    expect(texto(r)).not.toContain('taskin user add');
+  });
+
+  it('declara no esquema que assignee aceita null', async () => {
+    const { servidor } = montar();
+    const ferramenta = (await servidor.listTools()).tools.find((t) => t.name === 'assign_task');
+
+    expect(ferramenta?.inputSchema.properties?.assignee).toMatchObject({ type: ['string', 'null'] });
   });
 });

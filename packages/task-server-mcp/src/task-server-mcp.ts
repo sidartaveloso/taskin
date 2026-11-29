@@ -86,7 +86,7 @@ function tarefaAlterada(
     difficulty?: number;
   },
   extra: Record<string, unknown> = {},
-  assignee?: string,
+  assignee?: string | null,
 ): MCPToolCallResult {
   const { id, title, status, type, groupId, order, difficulty } = task;
   return {
@@ -96,7 +96,16 @@ function tarefaAlterada(
         text: JSON.stringify(
           {
             success: true,
-            task: { id, title, status, type, groupId, priority: order, difficulty, ...(assignee && { assignee }) },
+            task: {
+              id,
+              title,
+              status,
+              type,
+              groupId,
+              priority: order,
+              difficulty,
+              ...(assignee !== undefined && { assignee }),
+            },
             ...extra,
           },
           null,
@@ -319,12 +328,15 @@ export class TaskMCPServer implements ITaskMCPServer {
       {
         name: 'assign_task',
         description:
-          'Change who a task is assigned to. Takes a registered id, a display name, or a spelling the user registry resolves, and stores the canonical id. Someone outside the registry is refused — register them with `taskin user add`.',
+          'Change who a task is assigned to. Takes a registered id, a display name, or a spelling the user registry resolves, and stores the canonical id. Someone outside the registry is refused — register them with `taskin user add`. Pass `assignee: null` to leave the task with no assignee.',
         inputSchema: {
           type: 'object',
           properties: {
             taskId: TASK_ID_PROPERTY,
-            assignee: { type: 'string', description: 'Registered user id or name' },
+            assignee: {
+              type: ['string', 'null'],
+              description: 'Registered user id or name; null takes the assignee off the task',
+            },
           },
           required: ['taskId', 'assignee'],
         },
@@ -1015,11 +1027,13 @@ Let me start by marking the task as done using the finish_task tool.`,
     const taskId = readTaskId(args.taskId);
     if (!taskId) return invalidTaskId(args.taskId);
 
-    if (typeof args.assignee !== 'string') {
-      return recusa(`Invalid assignee: ${JSON.stringify(args.assignee)}. Use a registered user id or name.`);
+    if (typeof args.assignee !== 'string' && args.assignee !== null) {
+      return recusa(
+        `Invalid assignee: ${JSON.stringify(args.assignee)}. Use a registered user id or name, or null for nobody.`,
+      );
     }
     const task = await this.taskManager.assignTask(taskId, args.assignee);
-    return tarefaAlterada(task, {}, task.assignee?.id);
+    return tarefaAlterada(task, {}, task.assignee?.id ?? null);
   }
 
   private async handleListTasks(args: Record<string, unknown>): Promise<MCPToolCallResult> {
