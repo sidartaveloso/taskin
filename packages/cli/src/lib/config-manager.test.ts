@@ -327,3 +327,54 @@ describe('ConfigManager - ciSkipTag', () => {
     expect(new ConfigManager(testDir).getAutomationBehavior().ciSkipTag).toBe('[no ci]');
   });
 });
+
+describe('ConfigManager - branch de integracao (task-261)', () => {
+  const testDir = join(process.cwd(), '.test-config-manager-integration-branch');
+
+  function managerWith(config: Record<string, unknown>): ConfigManager {
+    mkdirSync(testDir, { recursive: true });
+    writeFileSync(
+      join(testDir, '.taskin.json'),
+      JSON.stringify({ version: '1.0.3', provider: { type: 'fs', config: {} }, ...config }),
+      'utf-8',
+    );
+    return new ConfigManager(testDir);
+  }
+
+  afterEach(() => {
+    rmSync(testDir, { recursive: true, force: true });
+  });
+
+  it('a baseBranch dos hooks vem primeiro', () => {
+    const manager = managerWith({
+      automation: { level: 'assisted', defaultBranch: 'tasks', originBranch: 'develop' },
+      hookConfig: { baseBranch: 'integracao' },
+    });
+
+    expect(manager.getIntegrationBranch()).toBe('integracao');
+  });
+
+  it('sem ela, a originBranch: o quadro numa branch propria nao e a branch de integracao', () => {
+    const manager = managerWith({ automation: { level: 'assisted', defaultBranch: 'tasks', originBranch: 'develop' } });
+
+    expect(manager.getIntegrationBranch()).toBe('develop');
+  });
+
+  it('sem as duas, a defaultBranch', () => {
+    const manager = managerWith({ automation: { level: 'assisted', defaultBranch: 'develop' } });
+
+    expect(manager.getIntegrationBranch()).toBe('develop');
+  });
+
+  it('sem nenhuma configurada, nao ha branch de integracao', () => {
+    const manager = managerWith({ automation: { level: 'assisted' } });
+
+    expect(manager.getIntegrationBranch()).toBeUndefined();
+  });
+
+  it('o prefixo por tipo chega ao comportamento resolvido', () => {
+    const manager = managerWith({ automation: { level: 'assisted', branchPrefixes: { feat: 'feature' } } });
+
+    expect(manager.getAutomationBehavior().branchPrefixes).toEqual({ feat: 'feature' });
+  });
+});
