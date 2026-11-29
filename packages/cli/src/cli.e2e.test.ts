@@ -422,12 +422,15 @@ describe('Taskin CLI E2E Tests', { concurrent: false }, () => {
       const config = JSON.parse(readFileSync(configPath, 'utf-8'));
       config.automation = { level: 'autopilot' };
       writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf-8');
+      // The start opens the task branch, and that needs a clean working tree.
+      await execAsync('git commit -am "autopilot"', { cwd: TEST_DIR });
 
       // Start task
       const { stdout } = await execAsync(`node ${CLI_PATH} start 001`, {
         cwd: TEST_DIR,
       });
 
+      expect(stdout).toContain('Created branch');
       expect(stdout).toContain('started successfully');
       expect(stdout).toContain('Auto-committed status change');
       expect(stdout).not.toContain('Commit the status change'); // Should not show manual suggestion
