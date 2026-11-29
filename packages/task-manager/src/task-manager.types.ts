@@ -435,6 +435,19 @@ export interface ITaskManager<TTask extends Task = Task> {
   setDifficulty: (taskId: TaskId, difficulty: number) => Promise<TTask>;
 
   /**
+   * Troca o responsavel da tarefa, conferido contra o registro de usuarios.
+   *
+   * Aceita o id, o nome, ou uma grafia que dobra sobre exatamente uma pessoa
+   * registrada (caixa e separadores nao contam), e grava o usuario canonico.
+   * Ate a task-269 trocar o responsavel era editar a linha `Assignee` a mao,
+   * sem conferencia nenhuma.
+   *
+   * @throws Error quando a pessoa nao esta no registro (dizendo como registrar),
+   *   a tarefa nao existe, ou o provider nao tem registro de usuarios
+   */
+  assignTask: (taskId: TaskId, assignee: string) => Promise<TTask>;
+
+  /**
    * Mark a task as ready for review.
    * Transitions the task from 'in-progress' to 'in-review' status.
    * @param taskId - The unique identifier of the task
