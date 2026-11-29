@@ -1,5 +1,29 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { claudeCode, run } from '@ai-hero/sandcastle';
 import { docker } from '@ai-hero/sandcastle/sandboxes/docker';
+import { branchDaTarefa, escolherTarefa, tarefasDaListagem } from '../dev/scripts/rodada-do-sandcastle';
+
+// ---------------------------------------------------------------------------
+// A rodada
+//
+// Uma rodada trabalha **uma task**, na branch dela, e para em `in-review`. E o
+// fluxo de `docs/FLUXO-DE-GIT.md`, com o agente no papel de quem desenvolve:
+//
+//   1. aqui, no host: escolhe a task (a primeira da fila, ou `SANDCASTLE_TASK`),
+//      busca o remoto e manda o Sandcastle criar `<tipo>/task-NNN` a partir da
+//      branch de integracao do remoto;
+//   2. no container: o agente inicia a task, implementa, roda o `taskin review`
+//      e para;
+//   3. de volta ao host: a branch fica no repositorio, com os commits. Nada e
+//      mesclado e nada e enviado. Quem lancou a rodada revisa, envia e integra.
+//
+// Ja foi `merge-to-head`, com varias tasks por rodada e o agente concluindo a
+// task. Lancada da `develop`, a rodada integrava sozinha, sem revisao, e
+// marcava `done` o que ainda nao tinha chegado a `staging` (task-270).
+//
+//   pnpm sandcastle                       # a primeira task da fila
+//   SANDCASTLE_TASK=263 pnpm sandcastle   # uma task escolhida
 
 // ---------------------------------------------------------------------------
 // Perfil de ambiente
@@ -50,20 +74,20 @@ const SETUP_TIMEOUT_MIN = minutes('SANDCASTLE_SETUP_TIMEOUT_MIN', IS_LINUX_NATIV
 // ele ja matou uma rodada no meio da task-071.
 const IDLE_TIMEOUT_MIN = minutes('SANDCASTLE_IDLE_TIMEOUT_MIN', IS_LINUX_NATIVE ? 15 : 30);
 
-// Recorte da rodada. Sem ele, a fila e toda tarefa aberta do projeto; com ele,
-// so as de um grupo — o caso de "implemente o pacote X":
+// Recorte da fila. Sem ele, a rodada pega a primeira task aberta do projeto;
+// com ele, a primeira de um grupo. `SANDCASTLE_TASK` passa na frente dos dois.
 //
-//   SANDCASTLE_GROUP=g-n1xf2yf7 SANDCASTLE_MAX_ITERATIONS=5 npx tsx .sandcastle/main.ts
-//
-// O recorte e feito no prompt, sobre o `list --json`, porque a CLI ainda nao
-// filtra por grupo. Vazio quer dizer "sem recorte".
+//   SANDCASTLE_GROUP=g-n1xf2yf7 pnpm sandcastle
 const envVar = (name: string): string => process.env[name] ?? '';
 const GROUP = envVar('SANDCASTLE_GROUP');
+const TASK = envVar('SANDCASTLE_TASK');
 
-// Uma iteracao fecha no maximo uma tarefa; o numero e o teto da rodada.
+// Quantas vezes o agente e chamado para a mesma task. A segunda chamada existe
+// para a task que nao coube numa so: ela encontra a task `in-progress` e os
+// commits da primeira, e continua. Quem termina antes emite o sinal de fim.
 const MAX_ITERATIONS = (() => {
   const raw = envVar('SANDCASTLE_MAX_ITERATIONS');
-  if (raw === '') return 3;
+  if (raw === '') return 2;
   const parsed = Number(raw);
   if (!Number.isInteger(parsed) || parsed <= 0) {
     throw new Error(`SANDCASTLE_MAX_ITERATIONS deve ser um inteiro maior que zero; veio ${JSON.stringify(raw)}`);
@@ -74,7 +98,7 @@ const MAX_ITERATIONS = (() => {
 // O modelo da rodada. Opus por padrao; um lote de pouca invencao — dados numa
 // estrutura que outra task ja definiu — roda com um modelo mais barato:
 //
-//   SANDCASTLE_GROUP=movimentos-lote-2 SANDCASTLE_MODEL=claude-sonnet-5-5 npx tsx .sandcastle/main.ts
+//   SANDCASTLE_TASK=263 SANDCASTLE_MODEL=claude-sonnet-5-5 pnpm sandcastle
 //
 // Validado aqui, e nao no meio da rodada: um id errado so apareceria depois do
 // setup, minutos adiante.
@@ -89,20 +113,96 @@ const MODEL = (() => {
   return raw;
 })();
 
-// Simple loop: an agent that picks open issues one by one and closes them.
-// Run this with: npx tsx .sandcastle/main.ts
-// Or add to package.json scripts: "sandcastle": "npx tsx .sandcastle/main.ts"
+// ---------------------------------------------------------------------------
+// A task e a branch da rodada, decididas no host
 
-await run({
+const diz = (linha: string): void => {
+  process.stdout.write(`${linha}\n`);
+};
+
+const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+
+type TaskinConfig = {
+  automation?: { defaultBranch?: string; originBranch?: string; branchPrefixes?: Record<string, string> };
+  hookConfig?: { baseBranch?: string };
+};
+const config = JSON.parse(readFileSync('.taskin.json', 'utf8')) as TaskinConfig;
+
+// A branch de integracao, pela mesma ordem do `taskin start`.
+const BASE_BRANCH =
+  envVar('SANDCASTLE_BASE_BRANCH') ||
+  config.hookConfig?.baseBranch ||
+  config.automation?.originBranch ||
+  config.automation?.defaultBranch ||
+  'develop';
+
+// A fila vem da CLI compilada deste checkout, e nao do `pnpm taskin`: o `tsx`
+// resolve os pacotes do workspace pelo `dist` de qualquer jeito, e sem build o
+// erro dele e uma pilha de ERR_MODULE_NOT_FOUND que nao diz o que fazer.
+const CLI = 'packages/cli/dist/index.js';
+if (!existsSync(CLI)) {
+  throw new Error(`${CLI} nao existe: rode \`pnpm install && pnpm build\` antes da rodada.`);
+}
+const listagem: unknown = JSON.parse(
+  execFileSync('node', [CLI, 'list', '--json', '--open'], { encoding: 'utf8', stdio: 'pipe' }),
+);
+const escolha = escolherTarefa({
+  tarefas: tarefasDaListagem(listagem),
+  ...(TASK && { pedida: TASK }),
+  ...(GROUP && { grupo: GROUP }),
+});
+if (escolha.tipo === 'sem_tarefa') {
+  diz(`rodada: nada a fazer, ${escolha.motivo}.`);
+  process.exit(0);
+}
+const tarefa = escolha.tarefa;
+const BRANCH = branchDaTarefa(tarefa, config.automation?.branchPrefixes);
+
+// A branch parte de `origin/<base>`, e nao da ref local: commits que so existem
+// neste clone nao entram no trabalho do agente. Por isso a task tem de estar
+// publicada la; sem ela, o agente abriria uma branch sem o arquivo da task.
+git('fetch', 'origin', `+refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}`);
+const BASE_REF = `origin/${BASE_BRANCH}`;
+const arquivosNaBase = git('ls-tree', '--full-tree', '--name-only', BASE_REF, 'TASKS/').split('\n');
+if (!arquivosNaBase.some((arquivo) => arquivo.startsWith(`TASKS/task-${tarefa.id}-`))) {
+  throw new Error(`a task ${tarefa.id} ainda nao esta em ${BASE_REF}: publique-a antes da rodada.`);
+}
+
+// Docker emulado e o jeito mais caro de descobrir que a rodada nao vai rodar:
+// num Mac com Apple Silicon e um Docker x86_64, o setup deste monorepo passou
+// de 30 minutos sem terminar (ensaio da task-270). O aviso sai antes do setup.
+const arquiteturaDoDocker = (() => {
+  try {
+    return execFileSync('docker', ['info', '--format', '{{.Architecture}}'], {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim();
+  } catch {
+    throw new Error('o Docker nao respondeu: confira `docker info` (e o DOCKER_HOST, ou o contexto ativo).');
+  }
+})();
+if (process.arch === 'arm64' && arquiteturaDoDocker === 'x86_64') {
+  diz('rodada: AVISO: o Docker ativo e x86_64 e esta maquina e arm64. Emulado, o setup pode nao caber no prazo.');
+  diz('rodada: AVISO: use um Docker arm64 (ver "Docker no macOS" em .sandcastle/README.md).');
+}
+
+diz(`rodada: task ${tarefa.id} (${tarefa.titulo})`);
+diz(`rodada: branch ${BRANCH}, a partir de ${BASE_REF}, modelo ${MODEL}`);
+
+const resultado = await run({
   // A name for this run, shown as a prefix in log output.
   name: 'worker',
 
   // Sandbox provider — runs the agent inside an isolated container.
+  // O nome da imagem e fixo. O padrao do Sandcastle deriva o nome da pasta, e
+  // este repositorio vive em varias worktrees com nomes diferentes: cada uma
+  // pediria uma imagem propria, igual as outras.
   // O cache do turbo fora da montagem vale tambem para o agente, e nao so para
   // o setup: sem isto o `pnpm test` que ele roda tenta escrever no caminho do
   // host (ver o comentario de `onSandboxReady`) e o agente perde tempo
   // descobrindo o `TURBO_CACHE_DIR` sozinho.
   sandbox: docker({
+    imageName: 'sandcastle:taskin',
     env: {
       TURBO_CACHE_DIR: '/home/agent/.turbo-cache',
       TURBO_TELEMETRY_DISABLED: '1',
@@ -117,21 +217,18 @@ await run({
   promptFile: './.sandcastle/prompt.md',
 
   // Substituido no prompt antes de expandir os blocos de shell.
-  promptArgs: { GROUP },
+  promptArgs: { TASK: tarefa.id, BRANCH, BASE_BRANCH },
 
-  // Maximum number of iterations (agent invocations) to run in a session.
-  // Each iteration works on a single issue. Increase this to process more issues
-  // per run, or set it to 1 for a single-shot mode.
+  // Teto de chamadas do agente para a task da rodada (ver MAX_ITERATIONS).
   maxIterations: MAX_ITERATIONS,
 
   // Dimensionado pelo perfil de ambiente no topo do arquivo.
   idleTimeoutSeconds: IDLE_TIMEOUT_MIN * 60,
 
-  // Branch strategy — merge-to-head creates a temporary branch for the agent
-  // to work on, then merges the result back to HEAD when the run completes.
-  // Preferido a `head` aqui por isolar o trabalho do agente do que estiver
-  // aberto na arvore de trabalho.
-  branchStrategy: { type: 'merge-to-head' },
+  // Os commits ficam na branch da task, que o Sandcastle cria a partir da
+  // branch de integracao do remoto (ou reaproveita, se ja existir). Nada e
+  // mesclado de volta: integrar e de quem revisa.
+  branchStrategy: { type: 'branch', branch: BRANCH, baseBranch: BASE_REF },
 
   // Sem copyToWorktree aqui, apesar de o template sugerir: o node_modules do
   // pnpm e quase todo symlink para o store do host, e copiar isso para dentro
@@ -188,3 +285,41 @@ await run({
     },
   },
 });
+
+// ---------------------------------------------------------------------------
+// Depois da rodada: o que ficou e o que falta, que e de quem lancou
+
+diz(`\nrodada: ${resultado.iterations.length} iteracao(oes), ${resultado.commits.length} commit(s) em ${BRANCH}`);
+for (const commit of resultado.commits) diz(`  ${commit.sha.slice(0, 8)}`);
+
+// A autoria e de quem lancou a rodada. A imagem desliga a atribuicao do Claude
+// Code e o prompt repete a regra; isto aqui e a conferencia, para o caso de as
+// duas falharem.
+const atribuidos = resultado.commits.filter((commit) =>
+  /^(co-authored-by:|.*generated with)/im.test(git('log', '-1', '--format=%B', commit.sha)),
+);
+if (atribuidos.length > 0) {
+  diz(
+    `rodada: ${atribuidos.length} commit(s) com linha de atribuicao do agente ` +
+      `(${atribuidos.map((commit) => commit.sha.slice(0, 8)).join(', ')}). Reescreva as mensagens antes de enviar.`,
+  );
+}
+
+if (resultado.preservedWorktreePath) {
+  diz(`rodada: a worktree ficou em ${resultado.preservedWorktreePath}, com mudancas nao commitadas.`);
+}
+
+if (resultado.commits.length === 0) {
+  diz('rodada: nenhum commit. A task continua como estava.');
+} else {
+  diz(
+    [
+      '',
+      'O que falta, e e seu:',
+      `  1. revisar:  git log --stat ${BASE_REF}..${BRANCH}`,
+      `  2. enviar:   git push -u origin ${BRANCH}`,
+      `  3. integrar: git switch ${BASE_BRANCH} && git merge --ff-only ${BASE_REF} && \\`,
+      `               git merge --no-ff ${BRANCH} -m "chore: integra ${BRANCH} no ${BASE_BRANCH}" && git push`,
+    ].join('\n'),
+  );
+}

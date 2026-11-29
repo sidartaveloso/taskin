@@ -61,6 +61,13 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # Add Claude to PATH
 ENV PATH="/home/agent/.local/bin:$PATH"
 
+# Os commits da rodada sao de quem a lancou: o Claude Code nao acrescenta
+# `Co-Authored-By` nem a linha de atribuicao. As duas chaves dizem o mesmo; a
+# segunda e a que versoes anteriores do Claude Code leem.
+RUN mkdir -p /home/agent/.claude && \
+    printf '%s\n' '{ "attribution": { "commit": "", "pr": "" }, "includeCoAuthoredBy": false }' \
+      > /home/agent/.claude/settings.json
+
 # O Chromium do Playwright, ja como `agent` (ver as bibliotecas de sistema,
 # acima; o `PLAYWRIGHT_VERSION` declarado la vale ate o fim deste estagio).
 RUN npx -y playwright@${PLAYWRIGHT_VERSION} install chromium
