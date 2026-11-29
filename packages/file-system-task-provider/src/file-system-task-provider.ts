@@ -12,7 +12,7 @@ import type { GroupId, Sensitivity, TaskId, TaskStatus, TaskType, User } from '@
 import { parseGroupId, parseSensitivity, parseTaskId } from '@opentask/taskin-types';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { fixAssignees, validateAssignees, validateSeededUsers } from './assignee-identity.js';
+import { classifyAssignee, fixAssignees, validateAssignees, validateSeededUsers } from './assignee-identity.js';
 import { AttachmentValidator } from './attachment-validator/index.js';
 import { corrigirConclusao, criteriosEmAberto, validarConclusao } from './criterios-de-conclusao/index.js';
 import { FileSystemGroupRegistry } from './group-registry.js';
@@ -306,6 +306,34 @@ export class FileSystemTaskProvider implements ITaskProvider<TaskFile> {
 
     const i18n = getI18n(detectLocale(content));
     return setInlineField(content, this.labelFor(content, 'Assignee', i18n.assignee), assignee.id, this.metadataStyle);
+  }
+
+  /**
+   * Tira o responsavel da tarefa: a linha `Assignee` volta ao marcador que o
+   * `createTask` escreve quando ninguem e indicado (`A definir`, no idioma do
+   * arquivo).
+   *
+   * Um metodo proprio, e nao `updateTask` com `assignee` ausente: la, ausente
+   * significa "nao mexa", e quem grava um objeto parcial nao pode apagar o
+   * responsavel sem querer. Uma linha que ja diz "ninguem" — vazia, ausente ou
+   * outro marcador — fica como esta.
+   *
+   * @returns Se o arquivo foi escrito
+   */
+  async clearAssignee(task: TaskFile): Promise<boolean> {
+    const content = await fs.readFile(task.filePath, 'utf-8');
+    const raw = this.readAssigneeLine(content);
+    if (raw === undefined || classifyAssignee(raw, this.userRegistry).kind === 'unassigned') return false;
+
+    const i18n = getI18n(detectLocale(content));
+    const updated = setInlineField(
+      content,
+      this.labelFor(content, 'Assignee', i18n.assignee),
+      i18n.defaultAssignee,
+      this.metadataStyle,
+    );
+    await fs.writeFile(task.filePath, updated, 'utf-8');
+    return true;
   }
 
   /**

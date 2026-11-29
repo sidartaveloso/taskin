@@ -122,4 +122,54 @@ describe('FileSystemTaskProvider — the Assignee line stores the registry id', 
 
     expect(readFileSync(filePath, 'utf-8')).toMatch(/^- Assignee: Fulano de Tal$/m);
   });
+
+  it('clearAssignee puts the placeholder back on the Assignee line (taskin assign --unassign)', async () => {
+    const filePath = writeTask('006', 'josedasilva');
+    const provider = await makeProvider();
+    const task = await provider.findTask(parseTaskId('006'));
+
+    expect(await provider.clearAssignee(task!)).toBe(true);
+
+    expect(readFileSync(filePath, 'utf-8')).toMatch(/^- Assignee: To be defined$/m);
+    expect((await provider.lint()).issues).toEqual([]);
+  });
+
+  it('clearAssignee writes the placeholder of the file language, under the label the file has', async () => {
+    const filePath = join(tasksDir, 'task-007-alvo.md');
+    writeFileSync(
+      filePath,
+      '# Tarefa 007 — Alvo\n\n- Status: pendente\n- Tipo: feat\n- Responsável: josedasilva\n\n## Descrição\n\nx\n',
+      'utf-8',
+    );
+    const provider = await makeProvider();
+    const task = await provider.findTask(parseTaskId('007'));
+
+    await provider.clearAssignee(task!);
+
+    expect(readFileSync(filePath, 'utf-8')).toMatch(/^- Responsável: A definir$/m);
+    expect(readFileSync(filePath, 'utf-8')).not.toMatch(/Assignee/);
+  });
+
+  it.each(['A definir', 'unassigned', '—'])(
+    'clearAssignee leaves a line that already says nobody (%s)',
+    async (linha) => {
+      const filePath = writeTask('008', linha);
+      const provider = await makeProvider();
+      const task = await provider.findTask(parseTaskId('008'));
+
+      expect(await provider.clearAssignee(task!)).toBe(false);
+
+      expect(readFileSync(filePath, 'utf-8')).toContain(`- Assignee: ${linha}\n`);
+    },
+  );
+
+  it('clearAssignee also takes off someone outside the registry', async () => {
+    const filePath = writeTask('009', 'Fulano de Tal');
+    const provider = await makeProvider();
+    const task = await provider.findTask(parseTaskId('009'));
+
+    expect(await provider.clearAssignee(task!)).toBe(true);
+
+    expect(readFileSync(filePath, 'utf-8')).not.toContain('Fulano de Tal');
+  });
 });
