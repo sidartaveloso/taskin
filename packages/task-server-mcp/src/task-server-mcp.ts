@@ -42,6 +42,7 @@ import type {
   MCPTool,
   MCPToolCallParams,
   MCPToolCallResult,
+  TaskAssigneeChangeHook,
   TaskStatusChangeHook,
 } from './task-server-mcp.types.js';
 
@@ -134,7 +135,7 @@ function invalidTaskId(raw: unknown): MCPToolCallResult {
 export class TaskMCPServer implements ITaskMCPServer {
   private server: Server;
   private taskManager: ITaskManager;
-  private config: Required<Omit<MCPServerConfig, 'onStatusChange'>>;
+  private config: Required<Omit<MCPServerConfig, 'onStatusChange' | 'onAssigneeChange'>>;
   /**
    * Injected side effect for status-changing tools. Undefined when the host
    * wires no automation (e.g. a plain programmatic embed), in which case
@@ -142,10 +143,13 @@ export class TaskMCPServer implements ITaskMCPServer {
    * behavior.
    */
   private onStatusChange?: TaskStatusChangeHook;
+  /** O mesmo, para o `assign_task`: sem ele, a ferramenta so grava a tarefa. */
+  private onAssigneeChange?: TaskAssigneeChangeHook;
 
   constructor(config: MCPServerConfig) {
     this.taskManager = config.taskManager;
     this.onStatusChange = config.onStatusChange;
+    this.onAssigneeChange = config.onAssigneeChange;
     this.config = {
       name: 'taskin-mcp-server',
       version: '1.0.0',
@@ -673,6 +677,17 @@ export class TaskMCPServer implements ITaskMCPServer {
     }
   }
 
+  /** Como `notifyStatusChange`: a troca ja foi gravada, a falha do gancho so e registrada. */
+  private async notifyAssigneeChange(taskId: TaskId, assignee: string | null): Promise<void> {
+    if (!this.onAssigneeChange) return;
+
+    try {
+      await this.onAssigneeChange({ taskId, assignee });
+    } catch (error) {
+      this.log('onAssigneeChange hook failed:', error);
+    }
+  }
+
   /**
    * List available prompts
    */
@@ -1032,8 +1047,10 @@ Let me start by marking the task as done using the finish_task tool.`,
         `Invalid assignee: ${JSON.stringify(args.assignee)}. Use a registered user id or name, or null for nobody.`,
       );
     }
-    const task = await this.taskManager.assignTask(taskId, args.assignee);
-    return tarefaAlterada(task, {}, task.assignee?.id ?? null);
+    const { task, changed } = await this.taskManager.assignTask(taskId, args.assignee);
+    const assignee = task.assignee?.id ?? null;
+    if (changed) await this.notifyAssigneeChange(task.id, assignee);
+    return tarefaAlterada(task, { changed }, assignee);
   }
 
   private async handleListTasks(args: Record<string, unknown>): Promise<MCPToolCallResult> {

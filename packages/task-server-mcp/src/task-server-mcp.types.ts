@@ -24,6 +24,26 @@ export interface TaskStatusChange {
 export type TaskStatusChangeHook = (change: TaskStatusChange) => Promise<void> | void;
 
 /**
+ * A change of assignee the MCP server just wrote, handed to the
+ * `onAssigneeChange` hook. `assignee` is the registry id, or `null` when the
+ * task was left with nobody.
+ */
+export interface TaskAssigneeChange {
+  taskId: TaskId;
+  assignee: string | null;
+}
+
+/**
+ * Called after `assign_task` writes a task — not when it changed nothing.
+ *
+ * The same seam as {@link TaskStatusChangeHook}, for the same reason: the CLI
+ * commits and publishes a change of assignee, and the MCP tool is the same
+ * operation through another door. Best-effort as well: a failing hook is
+ * logged, never turned into a failed tool call.
+ */
+export type TaskAssigneeChangeHook = (change: TaskAssigneeChange) => Promise<void> | void;
+
+/**
  * MCP Server configuration
  */
 export interface MCPServerConfig {
@@ -39,6 +59,13 @@ export interface MCPServerConfig {
    * wires a hook that commits the status change exactly as `taskin start` does.
    */
   onStatusChange?: TaskStatusChangeHook;
+
+  /**
+   * Optional hook invoked after `assign_task` writes a new assignee, or takes
+   * it off. The CLI wires one that commits and publishes the change exactly as
+   * `taskin assign` does.
+   */
+  onAssigneeChange?: TaskAssigneeChangeHook;
 
   /**
    * Server name
