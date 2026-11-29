@@ -318,7 +318,7 @@ export class TaskManager<TTask extends Task = Task> implements ITaskManager<TTas
     return atualizada;
   }
 
-  async assignTask(taskId: TaskId, assignee: string | null): Promise<TTask> {
+  async assignTask(taskId: TaskId, assignee: string | null): Promise<{ task: TTask; changed: boolean }> {
     if (assignee === null) return this.tirarResponsavel(taskId);
 
     const registro = (this.taskProvider as { userRegistry?: Pick<IUserRegistry, 'resolveUser' | 'getAllUsers'> })
@@ -334,17 +334,20 @@ export class TaskManager<TTask extends Task = Task> implements ITaskManager<TTas
 
     const task = await this.exigirTarefa(taskId);
     const atualizada = { ...task, assignee: user } as TTask;
+    // Quem a linha ja resolve (o nome de exibicao, por exemplo) ja e a pessoa.
+    if (task.assignee?.id === user.id) return { task: atualizada, changed: false };
+
     await this.taskProvider.updateTask(atualizada);
-    return atualizada;
+    return { task: atualizada, changed: true };
   }
 
-  private async tirarResponsavel(taskId: TaskId): Promise<TTask> {
+  private async tirarResponsavel(taskId: TaskId): Promise<{ task: TTask; changed: boolean }> {
     const provider = this.taskProvider as { clearAssignee?: (task: TTask) => Promise<boolean> };
     if (typeof provider.clearAssignee !== 'function') throw new Error(UNASSIGN_NOT_SUPPORTED);
 
     const task = await this.exigirTarefa(taskId);
-    await provider.clearAssignee(task);
-    return { ...task, assignee: undefined } as TTask;
+    const changed = await provider.clearAssignee(task);
+    return { task: { ...task, assignee: undefined } as TTask, changed };
   }
 
   /**

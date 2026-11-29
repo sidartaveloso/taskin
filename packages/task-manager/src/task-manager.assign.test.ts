@@ -27,8 +27,9 @@ describe('TaskManager.assignTask', () => {
     async (grafia) => {
       const { provider, manager } = montar();
 
-      const task = await manager.assignTask(parseTaskId('007'), grafia);
+      const { task, changed } = await manager.assignTask(parseTaskId('007'), grafia);
 
+      expect(changed).toBe(true);
       expect(task.assignee).toEqual(sidarta);
       expect(provider.updateTask).toHaveBeenCalledWith(expect.objectContaining({ assignee: sidarta }));
     },
@@ -82,6 +83,17 @@ describe('TaskManager.assignTask', () => {
     await expect(manager.assignTask(parseTaskId('007'), 'ana')).rejects.toThrow(ASSIGNEES_NOT_SUPPORTED);
   });
 
+  it('quando a tarefa ja e da pessoa, diz que nada mudou e nao grava', async () => {
+    const { provider, manager } = montar();
+    vi.mocked(provider.findTask).mockResolvedValue(createMockTask({ id: parseTaskId('007'), assignee: sidarta }));
+
+    const { task, changed } = await manager.assignTask(parseTaskId('007'), 'Sidarta Veloso');
+
+    expect(changed).toBe(false);
+    expect(task.assignee).toEqual(sidarta);
+    expect(provider.updateTask).not.toHaveBeenCalled();
+  });
+
   describe('com null, tira o responsavel', () => {
     function montarComRetirada() {
       const clearAssignee = vi.fn().mockResolvedValue(true);
@@ -93,12 +105,20 @@ describe('TaskManager.assignTask', () => {
     it('pede ao provider que tire, e devolve a tarefa sem responsavel', async () => {
       const { provider, clearAssignee, manager } = montarComRetirada();
 
-      const task = await manager.assignTask(parseTaskId('007'), null);
+      const { task, changed } = await manager.assignTask(parseTaskId('007'), null);
 
+      expect(changed).toBe(true);
       expect(task.assignee).toBeUndefined();
       expect(clearAssignee).toHaveBeenCalledWith(expect.objectContaining({ id: '007' }));
       // Nao passa pelo updateTask: la, responsavel ausente significa "nao mexa".
       expect(provider.updateTask).not.toHaveBeenCalled();
+    });
+
+    it('quando a tarefa ja e de ninguem, repassa o "nada mudou" do provider', async () => {
+      const { clearAssignee, manager } = montarComRetirada();
+      clearAssignee.mockResolvedValue(false);
+
+      expect((await manager.assignTask(parseTaskId('007'), null)).changed).toBe(false);
     });
 
     it('recusa uma tarefa que nao existe', async () => {
@@ -132,6 +152,6 @@ describe('TaskManager.assignTask', () => {
     const none: User = { id: 'none', name: 'None', email: 'none@example.com' };
     const { manager } = montar([sidarta, none]);
 
-    expect((await manager.assignTask(parseTaskId('007'), 'none')).assignee).toEqual(none);
+    expect((await manager.assignTask(parseTaskId('007'), 'none')).task.assignee).toEqual(none);
   });
 });
