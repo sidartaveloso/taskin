@@ -147,4 +147,13 @@ describe('buildTaskAssigneeCommitMessage', () => {
       'docs(TASKS): task-269 - assign to anasouza',
     );
   });
+
+  it('says the task was left with nobody when the assignee is null', () => {
+    expect(buildTaskAssigneeCommitMessage({ taskId: '269', assignee: null })).toBe(
+      'docs(TASKS): task-269 - unassign [skip ci]',
+    );
+    expect(buildTaskAssigneeCommitMessage({ taskId: '269', assignee: null, language: 'pt-BR' })).toBe(
+      'docs(TASKS): task-269 - tira o responsável [skip ci]',
+    );
+  });
 });
