@@ -151,6 +151,7 @@ taskin priority 042 --top         # Or to the top (or --bottom) — of its group
 taskin group move g-cli --top     # A whole group: --top, --bottom, --before/--after a task or group
 taskin new -t feat -T "Login" --group g-cli --priority 150  # Born in place
 taskin difficulty 042 3           # Score it, 1 (trivial) to 5 (very hard) — works the --unscored queue
+taskin assign 042 ana-souza       # Change the assignee: id, name or a spelling the user registry resolves
 taskin new -t feat -T "Login" --difficulty 2                 # Born scored
 ```
 

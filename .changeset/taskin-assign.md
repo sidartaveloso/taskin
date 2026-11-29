@@ -7,15 +7,16 @@
 '@opentask/taskin-task-server-ws': patch
 ---
 
-Trocar o responsavel de uma task: `taskin assign <task-id> <user>` e a ferramenta
-MCP `assign_task`. Aceitam o id, o nome ou uma grafia que o registro de usuarios
-resolva (`sidarta-veloso` para `Sidarta Veloso`) e gravam o id canonico na linha
-`Assignee`. Quem nao esta em `.taskin/.taskin-users.json` e recusado, com o
-`taskin user add --name "..."` que o registra. Na CLI a mudanca e commitada e, com
-`autoSync` e `defaultBranch`, publicada no quadro como as mudancas de status.
+Trocar o responsável de uma task: `taskin assign <task-id> <user>` e a ferramenta
+MCP `assign_task`. Aceitam o id, o nome ou uma grafia que o registro de usuários
+resolva (`sidarta-veloso` para `Sidarta Veloso`) e gravam o id canônico na linha
+`Assignee`. Quem não está em `.taskin/.taskin-users.json` é recusado, com o
+`taskin user add --name "..."` que o registra. Na CLI a mudança é commitada e, com
+`autoSync` e `defaultBranch`, publicada no quadro como as mudanças de status. Pelo
+MCP o arquivo é gravado, sem commit nem publicação, como no `set_difficulty`.
 
-Para quem usa os pacotes: `ITaskManager.assignTask` e nova (implementacoes proprias
-do contrato precisam dela), `IGitService.publishTaskChange` e nova (idem para mocks),
+Para quem usa os pacotes: `ITaskManager.assignTask` é nova (implementações próprias
+do contrato precisam dela), `IGitService.publishTaskChange` é nova (idem para mocks),
 `buildTaskAssigneeCommitMessage` sai do `git-utils`, o `FileSystemTaskProvider`
-expoe `userRegistry` e o seu `updateTask` passa a gravar o `Assignee` quando ele
-muda para um usuario registrado.
+expõe `userRegistry` e o seu `updateTask` passa a gravar o `Assignee` quando ele
+muda para um usuário registrado.
