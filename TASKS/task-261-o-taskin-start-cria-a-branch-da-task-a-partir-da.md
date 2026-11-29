@@ -1,6 +1,6 @@
 # 🧩 Task 261 — O taskin start cria a branch da task a partir da branch de integração
 
-- Status: pending
+- Status: in-progress
 - Type: feat
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
