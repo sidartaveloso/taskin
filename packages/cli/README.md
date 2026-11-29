@@ -115,7 +115,11 @@ Taskin is built as a modular ecosystem. Besides the CLI, you can use individual 
   - `-g, --group <group-id>` - Born in this existing group
   - `-p, --priority <n>` - Born with this priority number
   - `--difficulty <1-5>` - Born scored; an invalid value is refused before any file is created
-- `taskin start <id>` - Start working on a task (suggests commits)
+- `taskin start <id>` - Start working on a task. On the integration branch, creates the task branch (`feat/task-014`, `fix/task-014`…, by task type) from `origin/<integration branch>` and switches to it; on any other branch, stays there
+  - `-b, --base <branch>` - Branch the task branch starts from
+  - `--no-branch` - Stay on the current branch
+  - `-f, --force` - Open the task branch even with uncommitted changes
+  - `--dry-run` - Show the branch and the status commit without changing anything
 - `taskin pause <id>` - Pause work on a task (auto-commits work in progress)
 - `taskin review <id>` - Mark a task as ready for review
 - `taskin finish <id>` - Complete a task (suggests commits)

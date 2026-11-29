@@ -135,7 +135,7 @@ taskin stats --team --period year  # Team yearly stats
 taskin config --level assisted  # manual | assisted | autopilot
 
 # Manage tasks
-taskin start task-01            # Suggests commits
+taskin start task-01            # Opens the task branch, sets in-progress
 taskin pause task-01            # Auto-commits work, unless something looks sensitive
 taskin finish task-01           # Suggests commits
 
@@ -269,6 +269,17 @@ gitGraph
 
 - `develop` (`originBranch`) only ever sees the two squash commits — one per finished task — no matter how many `pending`/`in-progress` commits happened on `tasks` in between.
 - Disabling `autoSync` (or leaving `defaultBranch`/`originBranch` unset) falls back to fully local commits: status changes are committed on the current branch, with no push/pull/squash. In autopilot, an unset `defaultBranch` is detected (`develop`, else `main`, else `master`); `taskin config --level autopilot` saves it.
+
+### The task branch
+
+`taskin start` opens the branch of the task, so nobody has to create it by hand:
+
+- On the integration branch (`hookConfig.baseBranch`, or else `automation.originBranch`, or else `automation.defaultBranch`), it fetches, creates `<type>/task-<id>` (`feat/task-014`, `fix/task-014`, `docs/task-014`…) from `origin/<integration branch>` — never from the local ref — and switches to it. The status commit lands on the new branch.
+- If the task branch already exists, it switches to it.
+- On any other branch, it stays there, as before.
+- It refuses, changing nothing, with uncommitted changes in the working tree, when the base does not exist, or when the base on the remote does not hold the task file yet. The message says which.
+- `--no-branch` turns it off, `--base <branch>` picks the base (and opens the branch from anywhere), `--force` carries uncommitted changes along, and `--dry-run` shows the branch and where it would start from.
+- The prefix can be set by task type with `automation.branchPrefixes`, e.g. `{ "feat": "feature" }` gives `feature/task-014`.
 
 ### Status from a worktree
 

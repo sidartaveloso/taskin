@@ -91,7 +91,7 @@ Num repositório de uma pessoa só, os três papéis são dela, mas os passos e 
 | Estado | Quem põe | Comando | O que precisa ser verdade antes |
 | --- | --- | --- | --- |
 | `pending` | quem cria | `taskin new` | — |
-| `in-progress` | quem desenvolve | `taskin start NNN` | a branch de partida limpa e igual à remota |
+| `in-progress` | quem desenvolve | `taskin start NNN` | a árvore de trabalho limpa; a task publicada na `develop` do remoto |
 | `in-review` | quem desenvolve | `taskin review NNN` | branch da task; verificações do repositório passando |
 | `done` | quem integra | `taskin finish NNN` | revisão aprovada; integrada na `develop`; promovida para a `staging` |
 
@@ -102,7 +102,7 @@ Num repositório de uma pessoa só, os três papéis são dela, mas os passos e 
 | Passo | O taskin faz | Você faz |
 | --- | --- | --- |
 | Criar a task | Sincroniza com o remoto antes de numerar, cria o arquivo em `TASKS/` e envia para a branch do quadro. | Rodar `taskin new`; até a versão 5.3.1, **com a branch do quadro em checkout** (ver [Limites conhecidos](#limites-conhecidos)). Nunca escrever o `.md` à mão. |
-| Começar | Grava `in-progress` na task e publica no quadro. | Criar a branch `feat/task-NNN` a partir da `develop` e rodar o `taskin start` nela. O `start` sugere o comando, mas ainda não cria a branch. |
+| Começar | Com a `develop` em checkout, busca o remoto, cria a branch da task (`feat/task-NNN`, `fix/task-NNN`, pelo tipo) a partir da `origin/develop` e muda para ela; se a branch já existe, só muda. Grava `in-progress` nela e publica no quadro. | Rodar `taskin start NNN` com a árvore limpa. Ver [A branch da task](#a-branch-da-task). |
 | Pedir revisão | Roda os hooks de `review` (as verificações que o repositório configurou), grava `in-review` e publica no quadro. | Avisar quem integra e parar. |
 | Revisar | — | Ler, rodar as verificações e registrar o resultado. |
 | Integrar | — | Atualizar a `develop` local e mesclar a branch da task nela, com merge commit. Ver [Integrar](#integrar). |
@@ -177,8 +177,8 @@ A configuração é a mesma do caso anterior.
 
 Se a `develop` só aceita PR, o taskin não consegue publicar nela. O README descreve uma saída, o quadro numa branch
 própria (`defaultBranch: "tasks"`, `originBranch: "develop"`), mas **esse modo ainda não funciona de ponta a
-ponta**: no ensaio, o `taskin start` não achou a task numa branch criada a partir da `develop`, porque o arquivo
-da task só existe na `tasks`.
+ponta**: o `taskin start` não acha a task numa branch criada a partir da `develop`, porque o arquivo da task só
+existe na `tasks`. Nesse modo, o `start` recusa criar a branch e diz que a `origin/develop` ainda não tem a task.
 
 Até isso ser resolvido, a recomendação para repositório com a `develop` protegida é permitir o envio direto dos
 mantenedores para ela (os commits do quadro mexem só em `TASKS/` e pulam o CI) e manter o quadro na `develop`.
@@ -247,6 +247,30 @@ Para conferir o que vale em cada branch:
 ```bash
 gh api repos/<dono>/<repositório>/rules/branches/main --jq '[.[].type]'
 ```
+
+## A branch da task
+
+O `taskin start NNN` abre a branch da task. Você não cria a branch à mão.
+
+| Onde você está | O que o `start` faz |
+| --- | --- |
+| Na branch de integração (`develop`) | Busca o remoto, cria `<tipo>/task-NNN` a partir da `origin/develop` e muda para ela. Se a branch já existe, só muda para ela. |
+| Em qualquer outra branch | Fica onde está e grava `in-progress` nela. |
+| Com o HEAD destacado | Fica onde está. Passe `--base develop` para abrir a branch. |
+
+- **De onde parte.** Da `origin/develop`, e não da `develop` local: commits que só existem no seu clone não entram
+  na branch. Por isso funciona também numa worktree, com a `develop` aberta em outro checkout.
+- **Nome.** O tipo da task é o prefixo: `feat/task-047`, `fix/task-052`, `docs/task-060`. Para trocar o prefixo de
+  um tipo, use `automation.branchPrefixes` no `.taskin.json`, por exemplo `{ "feat": "feature" }`.
+- **Branch de integração.** É a `hookConfig.baseBranch`; sem ela, a `automation.originBranch`; sem ela, a
+  `automation.defaultBranch`.
+- **Quando recusa.** Com alteração não commitada na árvore, quando a base não existe no remoto, ou quando a
+  `origin/develop` ainda não tem o arquivo da task. O `start` diz o motivo e não muda nada: a task continua
+  `pending`.
+- **Opções.** `--base <branch>` escolhe outra base e abre a branch de qualquer lugar; `--no-branch` mantém a
+  branch atual; `--force` leva junto as alterações não commitadas; `--dry-run` mostra a branch e a base sem criar.
+- **Sem upstream.** A branch nasce sem apontar para a `develop` do remoto. O primeiro envio é
+  `git push -u origin HEAD`, que o hook `post` do `review` costuma fazer.
 
 ## Integrar
 
@@ -322,7 +346,7 @@ O que o ensaio mostrou e ainda não está resolvido. Cada item tem uma task aber
   relação à `develop`, e os commits do quadro já estavam nela. O mesmo vale para qualquer commit feito direto na
   `develop`, como a configuração do taskin: ele só chega à `staging` se for promovido também.
 - **O quadro numa branch própria** não funciona de ponta a ponta (ver acima).
-- **A promoção é manual** e o `taskin start` não cria a branch.
+- **A promoção é manual.**
 
 ## O que foi ensaiado
 
@@ -332,6 +356,7 @@ Em 28/11/2026, num repositório de teste com um remoto e dois clones, com o task
 | --- | --- |
 | `taskin new` de duas pessoas, a segunda sem atualizar antes | a segunda recebeu o número seguinte, e as duas tasks ficaram na `origin/develop` |
 | `taskin start` numa branch da task | `in-progress` na branch e publicado na `origin/develop` |
+| `taskin start` na `develop` (task-261, em 29/11/2026, nos testes de integração) | a branch da task criada a partir da `origin/develop`, com o `in-progress` nela; a `develop` local intacta |
 | `taskin review` com hooks `pre`, `during` e `post` | os hooks rodaram na ordem, `in-review` publicado e a branch enviada |
 | integração com merge commit e promoção por `cherry-pick -m 1`, com tag e `push --atomic` | um commit na `staging`, com a tag, só com o trabalho da task |
 | `taskin finish` na `develop` | `done` publicado na `origin/develop` |
