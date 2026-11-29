@@ -6,7 +6,7 @@
 import { GitService } from '@opentask/taskin-git-utils';
 import { TaskManager } from '@opentask/taskin-task-manager';
 import type { HookContext, HookOptions } from '@opentask/taskin-types';
-import path from 'path';
+import { execFileSync } from 'child_process';
 import { resolveCiSkipTag } from '../lib/ci-skip-tag/index.js';
 import { colors, error, info, printHeader, success, warning } from '../lib/colors.js';
 import { ConfigManager } from '../lib/config-manager.js';
@@ -14,6 +14,7 @@ import { HookRunner } from '../lib/hook-runner.js';
 import { sendTaskNotification } from '../lib/notification/notify-helper.js';
 import { requireTaskinProject } from '../lib/project-check.js';
 import { resolveTaskProvider } from '../lib/provider-factory/index.js';
+import { type ResolvedReviewHooks, resolveReviewHooks } from '../lib/review-hooks/index.js';
 import { playSound } from '../lib/sound-player.js';
 import { recordTaskStatusChange, reportStatusChangeRecord } from '../lib/status-commit/index.js';
 import { normalizeTaskId } from '../lib/task-id.js';
@@ -95,9 +96,18 @@ export async function reviewTask(taskId: string, options: ReviewTaskOptions): Pr
   // Load config
   const configManager = new ConfigManager(monorepoRoot);
   const hookSettings = configManager.getHookSettings();
-  const reviewHooks = configManager.getCommandHooks('review');
   const behavior = configManager.getAutomationBehavior();
   const ciSkipTag = resolveCiSkipTag(behavior.ciSkipTag, options.skipCi);
+
+  const hooksCwd = hookSettings.cwd ?? monorepoRoot;
+  const resolvedHooks = resolveReviewHooks({
+    configured: configManager.getDeclaredCommandHooks('review'),
+    defaultHooks: hookSettings.defaultHooks,
+    projectRoot: hooksCwd,
+    hasRemote: hasOriginRemote(hooksCwd),
+  });
+  const reviewHooks = resolvedHooks.hooks;
+  const git = new GitService(process.cwd(), { ciSkipTag, commitLanguage: behavior.commitLanguage });
 
   // Initialize hook runner
   const hookRunner = new HookRunner();
@@ -113,15 +123,22 @@ export async function reviewTask(taskId: string, options: ReviewTaskOptions): Pr
   const hookOptions: HookOptions = {
     timeout: hookSettings.timeout,
     continueOnError: hookSettings.continueOnError,
-    cwd: hookSettings.cwd ?? monorepoRoot,
+    cwd: hooksCwd,
   };
 
   console.log();
+  reportHooksSource(resolvedHooks);
 
   // Dry run mode - just show what would be executed
   if (options.dryRun) {
     info('🔍 Dry run mode - showing what would be executed:');
     console.log();
+
+    if (resolvedHooks.requireCleanTree) {
+      info('Before the hooks:');
+      console.log(colors.secondary('  - The working tree has to be clean (checked by taskin)'));
+      console.log();
+    }
 
     if (reviewHooks.pre && reviewHooks.pre.length > 0) {
       info('Pre-review hooks:');
@@ -153,6 +170,19 @@ export async function reviewTask(taskId: string, options: ReviewTaskOptions): Pr
 
     info('Dry run complete');
     return;
+  }
+
+  // A dirty tree means work the review would not see, and the push would not carry.
+  if (resolvedHooks.requireCleanTree && !options.skipMerge) {
+    const uncommitted = uncommittedPaths(hooksCwd);
+    if (uncommitted.length > 0) {
+      error('The working tree has uncommitted changes:');
+      for (const path of uncommitted.slice(0, 10)) console.log(colors.error(`    ${path}`));
+      if (uncommitted.length > 10) console.log(colors.error(`    … and ${uncommitted.length - 10} more`));
+      error('Commit them (or "taskin pause"), so the review sees the whole work, and try again.');
+      info('Declare "hooks.review" in .taskin.json to replace the built-in checks.');
+      process.exit(1);
+    }
   }
 
   // Execute pre-review hooks
@@ -220,12 +250,7 @@ export async function reviewTask(taskId: string, options: ReviewTaskOptions): Pr
   const updatedTask = await taskManager.reviewTask(task.id);
   success(`Task ${updatedTask.id} status changed to: ${updatedTask.status}`);
 
-  const record = await recordTaskStatusChange(
-    new GitService(process.cwd(), { ciSkipTag, commitLanguage: behavior.commitLanguage }),
-    normalizedId,
-    updatedTask.status,
-    behavior,
-  );
+  const record = await recordTaskStatusChange(git, normalizedId, updatedTask.status, behavior);
   reportStatusChangeRecord(record, behavior.defaultBranch);
 
   console.log();
@@ -285,5 +310,47 @@ export async function reviewTask(taskId: string, options: ReviewTaskOptions): Pr
     console.log(colors.secondary('  3. Address review feedback'));
   }
 
+  console.log();
+}
+
+function uncommittedPaths(cwd: string): string[] {
+  try {
+    return execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+      cwd,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    })
+      .split('\n')
+      .filter((line) => line.length > 3)
+      .map((line) => line.slice(3));
+  } catch {
+    return [];
+  }
+}
+
+function hasOriginRemote(cwd: string): boolean {
+  try {
+    return execFileSync('git', ['remote'], { cwd, encoding: 'utf8', stdio: 'pipe' }).split('\n').includes('origin');
+  } catch {
+    return false;
+  }
+}
+
+/** Diz de onde vem o que o review vai rodar, e o que o padrao embutido pulou. */
+function reportHooksSource(resolved: ResolvedReviewHooks): void {
+  if (resolved.source === 'configured') return;
+  if (resolved.source === 'disabled') {
+    info('No "hooks.review" in .taskin.json and the built-in hooks are off (hookConfig.defaultHooks: false).');
+    console.log();
+    return;
+  }
+  info(
+    `No "hooks.review" in .taskin.json: running the built-in review hooks${
+      resolved.packageManager ? ` (${resolved.packageManager})` : ''
+    }.`,
+  );
+  for (const { step, reason } of resolved.skipped) {
+    warning(`  Skipped ${step}: ${reason}`);
+  }
   console.log();
 }

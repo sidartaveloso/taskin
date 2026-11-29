@@ -392,6 +392,20 @@ export class ConfigManager {
   }
 
   /**
+   * The hooks of a command exactly as `.taskin.json` declares them, and
+   * `undefined` when it declares none. Unlike {@link getCommandHooks}, it
+   * tells "declared empty" from "not declared", which is what decides whether
+   * the built-in hooks run.
+   */
+  getDeclaredCommandHooks(command: 'start' | 'pause' | 'finish' | 'review'): CommandHooks | undefined {
+    try {
+      return this.loadConfig().hooks?.[command];
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
    * Get global hook settings.
    * Returns defaults if not configured.
    *
@@ -405,6 +419,7 @@ export class ConfigManager {
         continueOnError: config.hookConfig?.continueOnError ?? false,
         timeout: config.hookConfig?.timeout ?? 300000,
         cwd: config.hookConfig?.cwd,
+        defaultHooks: config.hookConfig?.defaultHooks ?? true,
       };
     } catch {
       // If config doesn't exist or is invalid, return defaults
@@ -412,6 +427,7 @@ export class ConfigManager {
         baseBranch: 'main',
         continueOnError: false,
         timeout: 300000,
+        defaultHooks: true,
       };
     }
   }
