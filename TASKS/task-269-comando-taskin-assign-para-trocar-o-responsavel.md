@@ -52,17 +52,33 @@ Registrada em 28/11/2026, a partir do ensaio do guia do fluxo de Git (task-256) 
   `lib/status-commit`, `superficies-das-operacoes.ts`, `task-server-mcp.ts` e o `updateTask`
   do provider de arquivos.
 
-### Bloqueio da revisão (29/11/2026)
+### Revisão (29/11/2026)
 
-A task fica `in-progress`: o `taskin review 269 --skip-merge` passou `pnpm lint` e
-`pnpm typecheck` três vezes, e o `pnpm test` falhou três vezes, sempre e só por
-`packages/cli/src/commands/config.default-branch.test.ts`, um caso diferente a cada vez
-("not in a git directory" / "detected dubious ownership" no `git init` do diretório fixo
-`.test-config-default-branch`). O arquivo, sozinho, falha em cerca de metade das execuções
-no mesmo código, e falhou também com as mudanças desta task guardadas no stash. Sem ele,
-`taskin` passa inteiro: `npx vitest run --exclude src/commands/config.default-branch.test.ts`
-→ 65 arquivos, 519 testes. A primeira tentativa estourou também os 300 s do review por cache
-frio do turbo; as seguintes levaram cerca de 16 s.
+O bloqueio da rodada deixou de valer. `packages/cli/src/commands/config.default-branch.test.ts`
+só falhou dentro do container (task-271); fora dele, sozinho, passou em cinco execuções
+seguidas, com o código desta task. Ele não foi alterado aqui.
 
-Para seguir: estabilizar esse teste (ou rodar o review onde ele passa) e então
-`taskin review 269`.
+A revisão leu o diff inteiro e rodou o comando compilado num repositório temporário com
+remoto: grafia que o registro resolve, arquivo em pt-BR (`Responsável`), arquivo sem a linha
+`Assignee`, metadados sem traço, task que já é da pessoa (nada gravado), task inexistente,
+id inválido, responsável vazio, e árvore suja (outros arquivos alterados e no índice ficam
+fora do commit e da publicação). Com `autoSync`, cada troca chegou à `origin/develop` num
+commit só do arquivo da task.
+
+Corrigido na revisão:
+
+- `TaskManager.assignTask` aceitava uma grafia que dobra para o vazio (`"--"`) quando o
+  registro tem uma pessoa cujo nome também dobra para o vazio (um nome noutro alfabeto), e
+  entregava a tarefa a ela. Teste em `task-manager.assign.test.ts` › "recusa uma grafia que
+  dobra para o vazio…". O `lint` tem a mesma dobra em `assignee-identity.ts` e não foi tocado.
+- `taskin assign` e `assign_task` faltavam no `README.md` da raiz e no `docs/QUICKSTART.md`;
+  o changeset estava sem acentos e não dizia que o MCP não publica.
+
+Fica para decidir, fora desta task:
+
+- O `assign_task` do MCP grava o arquivo e não commita nem publica; a troca de estado pelo
+  MCP publica. A descrição pede "publica como as mudanças de estado" sem separar as portas.
+- Não há como tirar o responsável: `taskin assign 007 "A definir"` é recusado como pessoa
+  fora do registro.
+- Os commits da rodada têm o prefixo `RALPH:`, fora do _conventional commits_; a promoção
+  para a `staging` os reúne num só.
