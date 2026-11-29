@@ -125,7 +125,8 @@ Pontue a task 042 com dificuldade 3
 Troca o responsável de uma task: recebe o `taskId` e o `assignee` — o id, o nome
 ou uma grafia que o registro de usuários resolva (`ana-souza` para `Ana Souza`) —
 e grava o id canônico. Quem não está em `.taskin/.taskin-users.json` é recusado,
-com a indicação do `taskin user add`.
+com a indicação do `taskin user add`. Com `assignee: null`, a task fica sem
+responsável.
 
 ```
 Atribua a task 042 à Ana Souza

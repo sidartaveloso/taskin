@@ -76,11 +76,17 @@ Corrigido na revisão:
 - `taskin assign` e `assign_task` faltavam no `README.md` da raiz e no `docs/QUICKSTART.md`;
   o changeset estava sem acentos e não dizia que o MCP não publica.
 
+Acrescentado depois da revisão, a pedido: `taskin assign NNN --unassign` e `assignee: null`
+no `assign_task` tiram o responsável (a linha volta a `A definir` / `To be defined`, pelo
+`clearAssignee` do provider, sem passar pelo `updateTask`). `unassigned`, `"A definir"` e
+`-` no lugar da pessoa eram recusados com a sugestão de registrar essa "pessoa"; agora a
+recusa aponta o `--unassign`. Testes: `assign.test.ts` › "--unassign",
+`task-manager.assign.test.ts` › "com null, tira o responsavel",
+`file-system-task-provider.assignee-by-id.test.ts` › "clearAssignee…", `assign-task.test.ts`
+› "com assignee null…". As mensagens dos commits da rodada perderam o prefixo `RALPH:`, e o
+prompt do Sandcastle deixou de pedi-lo.
+
 Fica para decidir, fora desta task:
 
 - O `assign_task` do MCP grava o arquivo e não commita nem publica; a troca de estado pelo
   MCP publica. A descrição pede "publica como as mudanças de estado" sem separar as portas.
-- Não há como tirar o responsável: `taskin assign 007 unassigned` (e `"A definir"`, `-`) é
-  recusado como pessoa fora do registro, com a sugestão de registrar "unassigned".
-- Os commits da rodada têm o prefixo `RALPH:`, fora do _conventional commits_; a promoção
-  para a `staging` os reúne num só.

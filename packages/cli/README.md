@@ -236,6 +236,10 @@ Taskin is built as a modular ecosystem. Besides the CLI, you can use individual 
   `Assignee` line. Someone outside `.taskin/.taskin-users.json` is refused, with
   the `taskin user add` command that registers them. The change is committed and,
   with `autoSync`, published to the board like a status change.
+  `taskin assign <task-id> --unassign` takes the assignee off: the line goes back
+  to the placeholder a new task has (`To be defined`, or `A definir` in a pt-BR
+  file). A word like `unassigned` in place of the user is refused, pointing at
+  `--unassign`.
 - `taskin difficulty <task-id> <1-5>` - Score how hard a task is, from 1
   (trivial) to 5 (very hard) — the command for the queue `taskin list --unscored`
   shows. Anything else is refused without writing. There is no way to clear a
@@ -424,7 +428,7 @@ install answers happily, with the wrong set of tools. Skip the check with
 - `leave_group` - Take a task out of its group (only offered when the provider has groups)
 - `move_group` - Move a whole group: exactly one of `before` / `after` (a task or another group), `top: true` or `bottom: true` (only offered when the provider has groups)
 - `set_priority` - Place one task: an absolute `priority`, or `before`/`after` another task
-- `assign_task` - Change a task's assignee, validated against the user registry
+- `assign_task` - Change a task's assignee, validated against the user registry; `assignee: null` takes it off
 - `set_difficulty` - Score one task, a whole `difficulty` from 1 to 5
 
 The listing tools take the same `sort` vocabulary the prioritization board uses:
