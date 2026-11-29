@@ -21,6 +21,18 @@ function registryWith(...users: User[]): IUserRegistry {
 }
 
 describe('classifyAssignee', () => {
+  /*
+   * Dobrar tira tudo o que nao e letra sem acento ou numero: um nome noutro
+   * alfabeto dobra para o texto vazio, e uma linha so de pontuacao tambem.
+   * Sem a guarda, `Assignee: ???` era "corrigivel" para essa pessoa, e o
+   * `lint --fix` gravava o id dela.
+   */
+  it.fails('reports a spelling that folds to nothing as unknown, even when a registered name folds to nothing too', () => {
+    const li: User = { id: 'li', name: '李明', email: 'li@example.com' };
+
+    expect(classifyAssignee('???', registryWith(ANA, li))).toEqual({ kind: 'unknown', raw: '???' });
+  });
+
   it('reports a registered user as resolved', () => {
     const identity = classifyAssignee('ana-souza', registryWith(ANA));
 
