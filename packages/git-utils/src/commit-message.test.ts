@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendCiSkipTag,
+  buildTaskAssigneeCommitMessage,
   buildTaskStatusCommitMessage,
   CI_SKIP_TAGS,
   DEFAULT_CI_SKIP_TAG,
@@ -124,6 +125,26 @@ describe('buildTaskStatusCommitMessage', () => {
   it('omits the tag entirely when it is configured empty', () => {
     expect(buildTaskStatusCommitMessage({ taskId: '001', status: 'done', ciSkipTag: '' })).toBe(
       'docs(TASKS): task-001 - update status to done',
+    );
+  });
+});
+
+describe('buildTaskAssigneeCommitMessage', () => {
+  it('names the new assignee, with the configured tag', () => {
+    expect(buildTaskAssigneeCommitMessage({ taskId: '269', assignee: 'anasouza', ciSkipTag: '[skip ci]' })).toBe(
+      'docs(TASKS): task-269 - assign to anasouza [skip ci]',
+    );
+  });
+
+  it('writes the subject in Portuguese when asked to', () => {
+    expect(buildTaskAssigneeCommitMessage({ taskId: '269', assignee: 'anasouza', language: 'pt-BR' })).toBe(
+      'docs(TASKS): task-269 - atribui a anasouza [skip ci]',
+    );
+  });
+
+  it('omits the tag entirely when it is configured empty', () => {
+    expect(buildTaskAssigneeCommitMessage({ taskId: '269', assignee: 'anasouza', ciSkipTag: '' })).toBe(
+      'docs(TASKS): task-269 - assign to anasouza',
     );
   });
 });
