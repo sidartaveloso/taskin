@@ -168,6 +168,24 @@ if (!arquivosNaBase.some((arquivo) => arquivo.startsWith(`TASKS/task-${tarefa.id
   throw new Error(`a task ${tarefa.id} ainda nao esta em ${BASE_REF}: publique-a antes da rodada.`);
 }
 
+// Docker emulado e o jeito mais caro de descobrir que a rodada nao vai rodar:
+// num Mac com Apple Silicon e um Docker x86_64, o setup deste monorepo passou
+// de 30 minutos sem terminar (ensaio da task-270). O aviso sai antes do setup.
+const arquiteturaDoDocker = (() => {
+  try {
+    return execFileSync('docker', ['info', '--format', '{{.Architecture}}'], {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim();
+  } catch {
+    throw new Error('o Docker nao respondeu: confira `docker info` (e o DOCKER_HOST, ou o contexto ativo).');
+  }
+})();
+if (process.arch === 'arm64' && arquiteturaDoDocker === 'x86_64') {
+  diz('rodada: AVISO: o Docker ativo e x86_64 e esta maquina e arm64. Emulado, o setup pode nao caber no prazo.');
+  diz('rodada: AVISO: use um Docker arm64 (ver "Docker no macOS" em .sandcastle/README.md).');
+}
+
 diz(`rodada: task ${tarefa.id} (${tarefa.titulo})`);
 diz(`rodada: branch ${BRANCH}, a partir de ${BASE_REF}, modelo ${MODEL}`);
 

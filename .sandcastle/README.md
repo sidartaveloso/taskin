@@ -50,6 +50,28 @@ O agente nunca conclui a task: `done` quer dizer "está na `staging`".
    Cada worktree tem a sua pasta `.sandcastle/`, e o `.env` não é versionado: uma worktree nova precisa do
    arquivo de novo.
 
+## Docker no macOS
+
+O Docker que responde ao `docker info` decide quanto custa o setup. Num Mac com Apple Silicon, um Docker `x86_64`
+é emulado: no ensaio de 29/11/2026, com Colima `x86_64` e montagem `sshfs`, o `pnpm install && pnpm build` não
+terminou em 30 minutos. A rodada avisa quando vê essa combinação.
+
+O que funciona é uma VM `aarch64` com montagem `virtiofs`. No Colima, isso se escolhe na criação do perfil, e um
+perfil existente não muda de arquitetura:
+
+```bash
+colima start sandcastle --arch aarch64 --vm-type vz --mount-type virtiofs --cpu 6 --memory 8
+```
+
+O `colima start` troca o contexto ativo do Docker para o perfil que subiu. Para rodar sem mexer no contexto dos
+outros terminais, aponte só a rodada para ele:
+
+```bash
+DOCKER_HOST=unix://$HOME/.colima/sandcastle/docker.sock pnpm sandcastle
+```
+
+A imagem é por daemon: construa-a também nesse perfil, com o mesmo `DOCKER_HOST` no `pnpm sandcastle:image`.
+
 ## Variáveis
 
 | Variável | Padrão | Para quê |
