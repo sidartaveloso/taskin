@@ -56,10 +56,10 @@ describe('TaskManager.assignTask', () => {
   /*
    * Dobrar tira tudo o que nao e letra sem acento ou numero. Um nome escrito
    * noutro alfabeto dobra para o texto vazio, e uma grafia so de pontuacao
-   * tambem: sem a guarda, `taskin assign 007 "--"` entregava a tarefa a essa
+   * tambem: sem a guarda, `taskin assign 007 "--"` entregaria a tarefa a essa
    * pessoa.
    */
-  it.fails('recusa uma grafia que dobra para o vazio, mesmo com um nome que tambem dobra para o vazio', async () => {
+  it('recusa uma grafia que dobra para o vazio, mesmo com um nome que tambem dobra para o vazio', async () => {
     const { provider, manager } = montar([sidarta, { id: 'li', name: '李明', email: 'li@example.com' }]);
 
     await expect(manager.assignTask(parseTaskId('007'), '--')).rejects.toThrow(/not in the user registry/);

@@ -300,10 +300,13 @@ export class TaskManager<TTask extends Task = Task> implements ITaskManager<TTas
 
   /**
    * A mesma tolerancia do `lint`: a grafia que dobra sobre exatamente uma
-   * pessoa e dela. Duas ou nenhuma, e ninguem — nada de adivinhar.
+   * pessoa e dela. Duas ou nenhuma, e ninguem — nada de adivinhar. A grafia
+   * que dobra para o vazio (so pontuacao, ou outro alfabeto) nao e de ninguem:
+   * ela casaria com todo nome que tambem dobra para o vazio.
    */
   private unicoQueDobra(users: User[], grafia: string): User | undefined {
     const alvo = dobrar(grafia);
+    if (alvo === '') return undefined;
     const achados = users.filter((u) => dobrar(u.id) === alvo || dobrar(u.name) === alvo);
     return achados.length === 1 ? achados[0] : undefined;
   }
