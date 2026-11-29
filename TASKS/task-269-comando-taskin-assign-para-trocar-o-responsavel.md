@@ -41,9 +41,11 @@ Registrada em 28/11/2026, a partir do ensaio do guia do fluxo de Git (task-256) 
 - Comando: `packages/cli/src/commands/assign.ts`. A conferência vive em `TaskManager.assignTask`
   (a mesma para CLI e MCP); a grafia aceita é a que `resolveUser` acha, ou a que dobra
   (caixa e separadores) sobre exatamente uma pessoa — a tolerância do `lint`.
-- O `assign_task` do MCP grava o arquivo mas não commita/publica: o hook `onStatusChange`
-  é tipado para status, e `set_difficulty` faz o mesmo. Publicar pelo MCP fica para quando
-  o hook ganhar mudanças que não são de status.
+- O `assign_task` do MCP commita e publica como o `taskin assign`: o servidor chama o gancho
+  `onAssigneeChange`, e a CLI o liga a `lib/assignee-commit`, o mesmo registro que o comando
+  usa. `ITaskManager.assignTask` devolve `{ task, changed }`, e as duas portas decidem o
+  commit por essa resposta. Provado em `mcp-assignee-hook.integration.test.ts` (git de verdade)
+  e em `assign-task.test.ts` › "gancho onAssigneeChange".
 - O WebSocket declara `assignTask` como ausente: o quadro ainda não tem o gesto.
 - `packages/cli/src/commands/config.default-branch.test.ts` falha de forma intermitente neste
   container (diretório fixo `.test-config-default-branch`, "dubious ownership" do git), com
@@ -85,8 +87,3 @@ recusa aponta o `--unassign`. Testes: `assign.test.ts` › "--unassign",
 `file-system-task-provider.assignee-by-id.test.ts` › "clearAssignee…", `assign-task.test.ts`
 › "com assignee null…". As mensagens dos commits da rodada perderam o prefixo `RALPH:`, e o
 prompt do Sandcastle deixou de pedi-lo.
-
-Fica para decidir, fora desta task:
-
-- O `assign_task` do MCP grava o arquivo e não commita nem publica; a troca de estado pelo
-  MCP publica. A descrição pede "publica como as mudanças de estado" sem separar as portas.
