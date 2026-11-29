@@ -559,6 +559,13 @@ export const AutomationConfigSchema = z.object({
   /** Target branch for squash commits when a task is marked as done (e.g., 'main', 'develop'). Optional. */
   originBranch: z.string().optional(),
   /**
+   * Prefix of the branch `taskin start` creates, by task type: the branch is
+   * `<prefix>/task-<id>`. A type left out uses its own name (`feat`, `fix`,
+   * `docs`…), so `{ "feat": "feature" }` gives `feature/task-014` and leaves
+   * the other types as they are.
+   */
+  branchPrefixes: z.record(z.string(), z.string()).optional(),
+  /**
    * Tag appended to the commits Taskin writes on its own, so a status change
    * does not trigger the project's pipeline.
    *

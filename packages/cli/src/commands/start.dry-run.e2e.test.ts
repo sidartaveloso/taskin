@@ -82,7 +82,7 @@ describe('taskin start --dry-run', () => {
 
     expect(saida).toContain('Dry run');
     expect(saida).toContain('→ in-progress');
-    expect(saida).toContain('feat/task-001');
+    expect(saida).toContain('chore/task-001');
   });
 
   it('nao altera o status da task no arquivo', async () => {

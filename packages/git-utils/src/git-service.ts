@@ -9,7 +9,14 @@ import {
   DEFAULT_COMMIT_LANGUAGE,
 } from './commit-message';
 import { createBranch as createBranchUtil, isGitRepository as isGitRepositoryUtil } from './git';
-import type { IGitService, TaskStatusPublishResult, WorkCommitResult } from './git-service.types';
+import type {
+  IGitService,
+  TaskBranchRefusal,
+  TaskBranchRequest,
+  TaskBranchResult,
+  TaskStatusPublishResult,
+  WorkCommitResult,
+} from './git-service.types';
 import { addedLinesFromDiff, findSecretsInLine, type SensitiveFinding, sensitivePathReason } from './sensitive-changes';
 
 /** Acima disso o arquivo e gerado ou binario; nao vale ler linha a linha. */
@@ -505,6 +512,83 @@ export class GitService implements IGitService {
     return new Set(created.split('\0').filter((path) => path.length > 0));
   }
 
+  async openTaskBranch(request: TaskBranchRequest): Promise<TaskBranchResult> {
+    const { branch, base, taskId, force } = request;
+    const refused = (reason: TaskBranchRefusal, detail: string): TaskBranchResult => ({
+      outcome: 'refused',
+      branch,
+      reason,
+      detail,
+    });
+
+    if (!force) {
+      const changed = this.workingTreeChanges().map((change) => change.path);
+      if (changed.length > 0) return refused('dirty-working-tree', changed.join(', '));
+    }
+
+    if (this.refExists(`refs/heads/${branch}`)) {
+      try {
+        this.git(['switch', branch]);
+        return { outcome: 'switched', branch };
+      } catch (error) {
+        return refused('git-refused', gitErrorText(error));
+      }
+    }
+
+    const from = this.taskBranchStartPoint(base);
+    if (!from) return refused('base-not-found', `neither origin/${base} nor a local ${base} exists`);
+
+    if (taskId && !this.taskFileExistsAt(from, taskId)) {
+      return refused('task-not-in-base', `TASKS/task-${taskId}-*.md is not in ${from}`);
+    }
+
+    try {
+      this.git(['switch', '--no-track', '-c', branch, from]);
+      return { outcome: 'created', branch, from };
+    } catch (error) {
+      return refused('git-refused', gitErrorText(error));
+    }
+  }
+
+  /** `origin/<base>` freshly fetched; the local `<base>` only when there is no remote. */
+  private taskBranchStartPoint(base: string): string | undefined {
+    if (this.hasRemote('origin')) {
+      try {
+        this.git(['fetch', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`]);
+      } catch {
+        // Offline, or the remote has no such branch: the ref below decides.
+      }
+      return this.refExists(`refs/remotes/origin/${base}`) ? `origin/${base}` : undefined;
+    }
+    return this.refExists(`refs/heads/${base}`) ? base : undefined;
+  }
+
+  private hasRemote(name: string): boolean {
+    try {
+      return this.git(['remote']).split('\n').includes(name);
+    } catch {
+      return false;
+    }
+  }
+
+  private refExists(ref: string): boolean {
+    try {
+      this.git(['show-ref', '--verify', '--quiet', ref]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private taskFileExistsAt(ref: string, taskId: string): boolean {
+    try {
+      const files = this.git(['ls-tree', '--full-tree', '--name-only', ref, 'TASKS/']).split('\n');
+      return files.some((file) => file.startsWith(`TASKS/task-${taskId}-`) && file.endsWith('.md'));
+    } catch {
+      return false;
+    }
+  }
+
   async hasUncommittedChanges(): Promise<boolean> {
     try {
       const output = execSync('git status --porcelain', {
@@ -614,4 +698,12 @@ export class GitService implements IGitService {
       return false;
     }
   }
+}
+
+/** What git wrote when it refused, in one line. */
+function gitErrorText(error: unknown): string {
+  const stderr = (error as { stderr?: unknown }).stderr;
+  const text =
+    typeof stderr === 'string' && stderr.trim() ? stderr : error instanceof Error ? error.message : String(error);
+  return text.trim().split('\n').join(' ');
 }

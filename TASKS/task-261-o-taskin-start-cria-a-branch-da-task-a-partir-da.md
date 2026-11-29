@@ -1,6 +1,6 @@
 # 🧩 Task 261 — O taskin start cria a branch da task a partir da branch de integração
 
-- Status: pending
+- Status: in-review
 - Type: feat
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
@@ -23,9 +23,9 @@ Decisão (Sidarta Veloso delegou a escolha em 28/11/2026): **faz sentido o `star
 
 ## Acceptance criteria
 
-- [ ] Contrato (tipos e casos) antes da implementação
-- [ ] Um teste para cada regra acima, inclusive a base em checkout em outra worktree
-- [ ] O `--dry-run` mostra a branch que seria criada e de onde
-- [ ] O guia do fluxo de Git e o README deixam de pedir a criação manual da branch
+- [x] Contrato (tipos e casos) antes da implementação
+- [x] Um teste para cada regra acima, inclusive a base em checkout em outra worktree
+- [x] O `--dry-run` mostra a branch que seria criada e de onde
+- [x] O guia do fluxo de Git e o README deixam de pedir a criação manual da branch
 
 Achado em 28/11/2026, ao ensaiar os comandos do guia do fluxo de Git (task-256) num repositório de teste, com um remoto e dois clones. Dados inventados.

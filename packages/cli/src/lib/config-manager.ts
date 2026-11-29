@@ -61,6 +61,8 @@ export interface AutomationBehavior {
   autoSync?: boolean;
   /** Target branch for squash commits when a task is marked as done */
   originBranch?: string;
+  /** Prefix of the task branch by task type; a type left out uses its own name. */
+  branchPrefixes?: Readonly<Record<string, string>>;
   /** Tag appended to the commits Taskin writes on its own. Empty means none. */
   ciSkipTag?: string;
   /** Language of the status commits; `en` unless `.taskin.json` says otherwise. */
@@ -341,9 +343,28 @@ export class ConfigManager {
         (automation.level === 'autopilot' ? (this.detectDefaultBranch() ?? undefined) : undefined),
       autoSync: automation.autoSync,
       originBranch: automation.originBranch,
+      branchPrefixes: automation.branchPrefixes,
       ciSkipTag: automation.ciSkipTag ?? DEFAULT_CI_SKIP_TAG,
       commitLanguage: resolveCommitLanguage(automation.commitLanguage),
     };
+  }
+
+  /**
+   * The integration branch, the one a task branch starts from: the
+   * `baseBranch` of the hooks, or else the `originBranch`, or else the
+   * `defaultBranch` (in autopilot, possibly the detected one). The first one
+   * the project configured wins, so a board on a branch of its own
+   * (`defaultBranch: "tasks"`, `originBranch: "develop"`) is not taken for it.
+   */
+  getIntegrationBranch(): string | undefined {
+    const behavior = this.getAutomationBehavior();
+    let hookBase: string | undefined;
+    try {
+      hookBase = this.loadConfig().hookConfig?.baseBranch;
+    } catch {
+      hookBase = undefined;
+    }
+    return hookBase || behavior.originBranch || behavior.defaultBranch || undefined;
   }
 
   /**
