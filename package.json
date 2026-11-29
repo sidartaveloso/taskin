@@ -52,6 +52,8 @@
     "publish:pypi:check": "turbo run publish:pypi:check",
     "reconcile:tags": "tsx dev/scripts/reconciliar-tags.ts",
     "sincronizar:tags-de-publicacao": "tsx dev/scripts/sincronizar-tags-de-publicacao.ts",
+    "sandcastle": "tsx .sandcastle/main.ts",
+    "sandcastle:image": "docker build -t sandcastle:taskin --build-arg AGENT_UID=$(id -u) --build-arg AGENT_GID=$(id -g) -f .sandcastle/Dockerfile .sandcastle",
     "storybook": "storybook dev -p 6106",
     "storybook:all": "pnpm --parallel --filter @opentask/taskin-design-vue --filter @opentask/ui-sense storybook",
     "sync:markers": "tsx dev/scripts/sincronizar-marcos.ts",
