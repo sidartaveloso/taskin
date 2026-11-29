@@ -51,3 +51,18 @@ Registrada em 28/11/2026, a partir do ensaio do guia do fluxo de Git (task-256) 
 - A task não tinha `### Contexto da rodada`; li `user.ts`, `priority.ts`, `finish.ts`,
   `lib/status-commit`, `superficies-das-operacoes.ts`, `task-server-mcp.ts` e o `updateTask`
   do provider de arquivos.
+
+### Bloqueio da revisão (29/11/2026)
+
+A task fica `in-progress`: o `taskin review 269 --skip-merge` passou `pnpm lint` e
+`pnpm typecheck` três vezes, e o `pnpm test` falhou três vezes, sempre e só por
+`packages/cli/src/commands/config.default-branch.test.ts`, um caso diferente a cada vez
+("not in a git directory" / "detected dubious ownership" no `git init` do diretório fixo
+`.test-config-default-branch`). O arquivo, sozinho, falha em cerca de metade das execuções
+no mesmo código, e falhou também com as mudanças desta task guardadas no stash. Sem ele,
+`taskin` passa inteiro: `npx vitest run --exclude src/commands/config.default-branch.test.ts`
+→ 65 arquivos, 519 testes. A primeira tentativa estourou também os 300 s do review por cache
+frio do turbo; as seguintes levaram cerca de 16 s.
+
+Para seguir: estabilizar esse teste (ou rodar o review onde ele passa) e então
+`taskin review 269`.
