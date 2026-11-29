@@ -14,7 +14,8 @@
  */
 
 import { GitService, type IGitService } from '@opentask/taskin-git-utils';
-import type { TaskStatusChangeHook } from '@opentask/taskin-task-server-mcp';
+import type { TaskAssigneeChangeHook, TaskStatusChangeHook } from '@opentask/taskin-task-server-mcp';
+import { recordTaskAssigneeChange } from '../assignee-commit/index.js';
 import { ConfigManager } from '../config-manager.js';
 import { recordTaskStatusChange } from '../status-commit/index.js';
 
@@ -57,6 +58,36 @@ export function createMcpStatusCommitHook(options: McpStatusCommitHookOptions): 
     const record = await recordTaskStatusChange(git, taskId, status, behavior);
     if (record.outcome === 'not-published') {
       throw new Error(`Status not published to origin/${behavior.defaultBranch}: ${record.reason}`);
+    }
+  };
+}
+
+/**
+ * Build the `onAssigneeChange` hook the MCP server calls after `assign_task`
+ * writes a task (task-269). The same rule as {@link createMcpStatusCommitHook}:
+ * `undefined` when the project does not auto-commit, and otherwise the change
+ * is recorded through the same `recordTaskAssigneeChange` `taskin assign` uses
+ * — commit on the current branch and, with `autoSync` and `defaultBranch`,
+ * publication to `origin/<defaultBranch>`.
+ */
+export function createMcpAssigneeCommitHook(options: McpStatusCommitHookOptions): TaskAssigneeChangeHook | undefined {
+  const behavior = new ConfigManager(options.monorepoRoot).getAutomationBehavior();
+
+  if (!behavior.autoCommitStatusChange) {
+    return undefined;
+  }
+
+  const git =
+    options.gitService ??
+    new GitService(options.cwd ?? process.cwd(), {
+      ciSkipTag: behavior.ciSkipTag,
+      commitLanguage: behavior.commitLanguage,
+    });
+
+  return async ({ taskId, assignee }) => {
+    const record = await recordTaskAssigneeChange(git, taskId, assignee, behavior);
+    if (record.outcome === 'not-published') {
+      throw new Error(`Assignee not published to origin/${behavior.defaultBranch}: ${record.reason}`);
     }
   };
 }
