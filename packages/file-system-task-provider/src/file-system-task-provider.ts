@@ -179,7 +179,11 @@ export class FileSystemTaskProvider implements ITaskProvider<TaskFile> {
 
   constructor(
     private tasksDirectory: string,
-    private userRegistry: IUserRegistry,
+    /**
+     * O registro de usuarios contra o qual o `Assignee` e resolvido — publico
+     * para o `TaskManager.assignTask` conferir quem recebe a tarefa.
+     */
+    readonly userRegistry: IUserRegistry,
     locale: Locale = 'en-US',
     logger?: ILogger,
     options: FileSystemTaskProviderOptions = {},
@@ -282,6 +286,26 @@ export class FileSystemTaskProvider implements ITaskProvider<TaskFile> {
       await fs.writeFile(usersFile, JSON.stringify(usersData, null, 2), 'utf-8');
       this.logger.info(`✓ Created ${TASKIN_DIR_NAME}/${USERS_FILE_NAME} with default user`);
     }
+  }
+
+  /**
+   * Grava o id de um responsavel registrado que a linha `Assignee` ainda nao
+   * aponta (task-269, `taskin assign`).
+   *
+   * So escreve quando muda de pessoa: uma linha que ja resolve para o mesmo
+   * usuario — o nome de exibicao, por exemplo — fica como esta, porque
+   * normalizar e trabalho do `lint --fix`, nao de uma troca de status. E um
+   * responsavel fora do registro (o usuario temporario da leitura) nunca e
+   * escrito: ele so existe porque a linha ja dizia aquilo.
+   */
+  private writeAssignee(content: string, assignee: User | undefined): string {
+    if (!assignee || this.userRegistry.resolveUser(assignee.id)?.id !== assignee.id) return content;
+
+    const raw = this.readAssigneeLine(content)?.trim();
+    if (raw !== undefined && this.userRegistry.resolveUser(raw)?.id === assignee.id) return content;
+
+    const i18n = getI18n(detectLocale(content));
+    return setInlineField(content, this.labelFor(content, 'Assignee', i18n.assignee), assignee.id, this.metadataStyle);
   }
 
   /**
@@ -510,6 +534,8 @@ export class FileSystemTaskProvider implements ITaskProvider<TaskFile> {
         this.metadataStyle,
       );
     }
+
+    updatedContent = this.writeAssignee(updatedContent, task.assignee);
 
     // Write the updated content back to the file
     await fs.writeFile(task.filePath, updatedContent, 'utf-8');

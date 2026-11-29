@@ -1,3 +1,4 @@
+import { parseTaskId } from '@opentask/taskin-types';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -89,5 +90,36 @@ describe('FileSystemTaskProvider — the Assignee line stores the registry id', 
 
     expect(readFileSync(filePath, 'utf-8')).toMatch(/^- Assignee: josedasilva$/m);
     expect((await provider.lint()).issues).toEqual([]);
+  });
+
+  it('updateTask writes the id of a newly assigned registered user (taskin assign)', async () => {
+    const filePath = writeTask('003', 'A definir');
+    const provider = await makeProvider();
+    const task = await provider.findTask(parseTaskId('003'));
+    const jose = provider.userRegistry.getUser('josedasilva');
+
+    await provider.updateTask({ ...task!, assignee: jose });
+
+    expect(readFileSync(filePath, 'utf-8')).toMatch(/^- Assignee: josedasilva$/m);
+  });
+
+  it('updateTask leaves an Assignee line that already resolves to the same user as written', async () => {
+    const filePath = writeTask('004', 'José da Silva');
+    const provider = await makeProvider();
+    const task = await provider.findTask(parseTaskId('004'));
+
+    await provider.updateTask({ ...task!, status: 'in-progress' });
+
+    expect(readFileSync(filePath, 'utf-8')).toMatch(/^- Assignee: José da Silva$/m);
+  });
+
+  it('updateTask leaves an Assignee outside the registry as written', async () => {
+    const filePath = writeTask('005', 'Fulano de Tal');
+    const provider = await makeProvider();
+    const task = await provider.findTask(parseTaskId('005'));
+
+    await provider.updateTask({ ...task!, status: 'in-progress' });
+
+    expect(readFileSync(filePath, 'utf-8')).toMatch(/^- Assignee: Fulano de Tal$/m);
   });
 });
