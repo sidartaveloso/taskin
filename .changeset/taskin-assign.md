@@ -20,3 +20,7 @@ do contrato precisam dela), `IGitService.publishTaskChange` é nova (idem para m
 `buildTaskAssigneeCommitMessage` sai do `git-utils`, o `FileSystemTaskProvider`
 expõe `userRegistry` e o seu `updateTask` passa a gravar o `Assignee` quando ele
 muda para um usuário registrado.
+
+Correção no `taskin lint`: uma linha `Assignee` só de pontuação (`???`) deixa de ser
+"corrigível" para a pessoa cujo nome não tem letra sem acento nem número, e o
+`lint --fix` não grava mais o id dela.

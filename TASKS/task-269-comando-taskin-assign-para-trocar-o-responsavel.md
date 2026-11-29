@@ -70,7 +70,9 @@ Corrigido na revisão:
 - `TaskManager.assignTask` aceitava uma grafia que dobra para o vazio (`"--"`) quando o
   registro tem uma pessoa cujo nome também dobra para o vazio (um nome noutro alfabeto), e
   entregava a tarefa a ela. Teste em `task-manager.assign.test.ts` › "recusa uma grafia que
-  dobra para o vazio…". O `lint` tem a mesma dobra em `assignee-identity.ts` e não foi tocado.
+  dobra para o vazio…". O `lint` tinha a mesma dobra em `assignee-identity.ts` (`Assignee: ???` virava
+  "corrigível" para essa pessoa, e o `lint --fix` gravava o id dela), corrigida a pedido, com teste em
+  `assignee-identity.test.ts`.
 - `taskin assign` e `assign_task` faltavam no `README.md` da raiz e no `docs/QUICKSTART.md`;
   o changeset estava sem acentos e não dizia que o MCP não publica.
 
@@ -78,7 +80,7 @@ Fica para decidir, fora desta task:
 
 - O `assign_task` do MCP grava o arquivo e não commita nem publica; a troca de estado pelo
   MCP publica. A descrição pede "publica como as mudanças de estado" sem separar as portas.
-- Não há como tirar o responsável: `taskin assign 007 "A definir"` é recusado como pessoa
-  fora do registro.
+- Não há como tirar o responsável: `taskin assign 007 unassigned` (e `"A definir"`, `-`) é
+  recusado como pessoa fora do registro, com a sugestão de registrar "unassigned".
 - Os commits da rodada têm o prefixo `RALPH:`, fora do _conventional commits_; a promoção
   para a `staging` os reúne num só.
