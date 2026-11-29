@@ -25,6 +25,59 @@ export type TaskStatusPublishResult =
   | { published: false; reason: string; noRemote?: true };
 
 /**
+ * What to open as the branch of a task.
+ *
+ * @public
+ */
+export type TaskBranchRequest = {
+  /** Branch of the task, e.g. `feat/task-014`. */
+  readonly branch: string;
+  /** Integration branch the task branch starts from, e.g. `develop`. */
+  readonly base: string;
+  /**
+   * Task the branch is for (e.g. `014`). Its file (`TASKS/task-<id>-*.md`) has
+   * to exist at the starting point: a branch cut from a base that does not
+   * hold the task yet would leave the caller with no task to change.
+   */
+  readonly taskId?: string;
+  /** Open the branch even with uncommitted changes in the working tree. */
+  readonly force?: boolean;
+};
+
+/**
+ * Why the branch of a task was not opened.
+ *
+ * @public
+ */
+export type TaskBranchRefusal =
+  /** The working tree has uncommitted changes. */
+  | 'dirty-working-tree'
+  /** Neither `origin/<base>` nor a local `<base>` exists. */
+  | 'base-not-found'
+  /** The starting point does not hold the file of `taskId`. */
+  | 'task-not-in-base'
+  /** Git refused the switch; `detail` carries what it said. */
+  | 'git-refused';
+
+/**
+ * What happened to the branch of a task.
+ *
+ * @public
+ */
+export type TaskBranchResult =
+  /** Created from `from` (`origin/<base>`, or `<base>` without a remote) and checked out. */
+  | { readonly outcome: 'created'; readonly branch: string; readonly from: string }
+  /** It already existed: checked out as it was. */
+  | { readonly outcome: 'switched'; readonly branch: string }
+  /** Nothing changed: HEAD, the index and the working tree are as they were. */
+  | {
+      readonly outcome: 'refused';
+      readonly branch: string;
+      readonly reason: TaskBranchRefusal;
+      readonly detail: string;
+    };
+
+/**
  * Git service interface for dependency injection and testing.
  * Provides high-level Git operations for task management.
  *
@@ -122,6 +175,22 @@ export interface IGitService {
    * @param defaultBranch - Remote branch that holds the board
    */
   publishNewTask(taskId: string, message: string, defaultBranch: string): Promise<TaskStatusPublishResult>;
+
+  /**
+   * Open the branch of a task: create it from the integration branch of the
+   * remote, or switch to it when it already exists.
+   *
+   * A new branch starts from `origin/<base>` after a fetch, never from the
+   * local `<base>`, so it does not carry commits nobody published, and it
+   * works while another worktree has `<base>` checked out. Without a remote,
+   * it starts from the local `<base>`. It is created without an upstream:
+   * a bare `git push` must not aim at the integration branch.
+   *
+   * Refuses, changing nothing, with a dirty working tree (unless `force`),
+   * when the base does not exist, or when the base does not hold the
+   * file of `taskId`.
+   */
+  openTaskBranch(request: TaskBranchRequest): Promise<TaskBranchResult>;
 
   /**
    * Check if repository has uncommitted changes.
