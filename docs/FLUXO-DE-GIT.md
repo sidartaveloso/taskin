@@ -105,13 +105,13 @@ Num repositório de uma pessoa só, os três papéis são dela, mas os passos e 
 | Começar | Com a `develop` em checkout, busca o remoto, cria a branch da task (`feat/task-NNN`, `fix/task-NNN`, pelo tipo) a partir da `origin/develop` e muda para ela; se a branch já existe, só muda. Grava `in-progress` nela e publica no quadro. | Rodar `taskin start NNN` com a árvore limpa. Ver [A branch da task](#a-branch-da-task). |
 | Pedir revisão | Roda os hooks de `review`, grava `in-review` e publica no quadro. Sem `hooks.review` na configuração, roda o padrão embutido: busca o remoto, pede a árvore limpa, roda os scripts `lint`, `typecheck` e `test` que o `package.json` tiver e envia a branch. Ver [As verificações da revisão](#as-verificações-da-revisão). | Avisar quem integra e parar. |
 | Revisar | — | Ler, rodar as verificações e registrar o resultado. |
-| Integrar | — | Atualizar a `develop` local e mesclar a branch da task nela, com merge commit. Ver [Integrar](#integrar). |
+| Integrar | Busca o remoto, mescla a branch da task sobre a ponta da `origin/develop`, com merge commit, envia e avança a `develop` local. Se alguém integrou primeiro, refaz o merge sobre a ponta nova. | Rodar `taskin integrate NNN`, de qualquer branch ou worktree. Ver [Integrar](#integrar). |
 | Promover | — | `cherry-pick` do merge da task na `staging`, com a mensagem final e a tag. Ver [Promover](#promover). |
 | Concluir | Grava `done` e publica no quadro. | Rodar `taskin finish NNN` depois da promoção. |
 | Lançar | — | Levar a `staging` à `main` por fast-forward e rodar a ferramenta de versão do repositório. |
 
-A promoção ainda não é um comando do taskin. Enquanto não for, cada repositório a faz à mão ou com um script
-próprio.
+A promoção e o lançamento ainda não são comandos do taskin. Enquanto não forem, cada repositório os faz à mão ou
+com um script próprio.
 
 ## O quadro de status
 
@@ -309,23 +309,55 @@ usa o padrão embutido:
 Integrar é mesclar na `develop` a branch de uma task já revisada, com merge commit.
 
 ```bash
+taskin integrate 047
+```
+
+O comando acha a branch pelo tipo da task (`feat/task-047`), busca o remoto, monta o merge sobre a ponta da
+`origin/develop`, envia e avança a `develop` local até ele. Roda de qualquer branch e de qualquer worktree, com ou
+sem alterações não commitadas: o merge é montado a partir dos dois commits, sem usar a árvore de trabalho.
+
+- **O primeiro pai do merge é sempre a ponta do remoto.** Uma `develop` local atrasada não entra na conta. É o que
+  mantém o `cherry-pick -m 1` da promoção levando só uma task.
+- **Se alguém integrou primeiro** e o envio é recusado, o comando refaz o merge sobre a ponta nova e envia de novo,
+  até 3 vezes. A variável de ambiente `TASKIN_INTEGRATE_MAX_ATTEMPTS` muda esse número.
+- **A `develop` local avança sozinha** depois do envio, na worktree em que ela estiver em checkout. Se uma alteração
+  local impedir, o comando avisa e diz como trazê-la; o merge já está no remoto.
+- **A branch de integração** é a mesma do `taskin start`: a `hookConfig.baseBranch`; sem ela, a
+  `automation.originBranch`; sem ela, a `automation.defaultBranch`; sem nenhuma, `develop`. `--base` escolhe outra.
+- **A mensagem** é `chore: integra feat/task-047 no develop` com `automation.commitLanguage` em `pt-BR`, e
+  `chore: integrate feat/task-047 into develop` em inglês, que é o padrão. `--message` troca.
+- `--branch` nomeia a branch quando ela não segue `<tipo>/task-NNN`. `--dry-run` monta o merge e diz se ele entra
+  limpo, sem enviar nem mover nada.
+
+O comando recusa, sem enviar e sem mudar branch nem árvore de trabalho, e diz por quê:
+
+| Situação | O que fazer |
+| --- | --- |
+| A `develop` local tem commit que o remoto não tem | Envie esses commits ou leve-os para uma branch, e integre de novo. |
+| A branch da task conflita com a `develop` | Traga a `develop` para a branch da task, resolva lá, revise de novo e integre. |
+| A branch local da task difere da do remoto | Envie (ou atualize) a branch: o que se integra é o que foi revisado. |
+| O remoto recusa o envio por outro motivo (permissão, branch protegida) | Resolva no remoto; o comando não insiste. |
+
+Dois limites: os hooks do git (`pre-commit`, `commit-msg`) não rodam para esse merge, e o comando precisa do git
+2.38 ou mais novo.
+
+**À mão**, sem o comando, são quatro passos, e o segundo é o que mais se esquece:
+
+```bash
 git fetch origin
 git switch develop && git merge --ff-only origin/develop
 git merge --no-ff feat/task-047 -m "chore: integra feat/task-047 no develop"
 git push origin develop
 ```
 
-- **Atualize a `develop` local antes de mesclar.** O `git fetch` sozinho não basta: ele traz o remoto, mas a
-  `develop` local continua onde estava. Se outra task foi integrada nesse meio-tempo e você mescla a partir da
-  `develop` atrasada, o merge sai com o primeiro pai errado. O conteúdo fica certo, mas o `cherry-pick -m 1`
-  desse merge passa a levar as duas tasks para a `staging`.
-- O `--ff-only` é a conferência: se ele recusa, a `develop` local tem commit que o remoto não tem. Resolva isso
-  antes de integrar.
-- **Se o envio for recusado** porque alguém integrou primeiro, não mescle o remoto por cima do seu merge. Desfaça
-  o merge local (`git reset --hard origin/develop`, depois de um novo `git fetch`) e integre de novo.
-- Se o merge já foi enviado com o primeiro pai errado, não reescreva a `develop`. Promova cada task pelo que é
-  dela: a que foi integrada antes, pelo próprio merge; a sua, pelo intervalo de commits da branch
-  (`git cherry-pick --no-commit <merge anterior>..<ponta da branch>`). Registre isso na task.
+- O `git fetch` sozinho não move a `develop` local. Se outra task foi integrada nesse meio-tempo e você mescla a
+  partir da `develop` atrasada, o merge sai com o primeiro pai errado.
+- Se o envio for recusado porque alguém integrou primeiro, não mescle o remoto por cima do seu merge. Desfaça o
+  merge local (`git reset --hard origin/develop`, depois de um novo `git fetch`) e integre de novo.
+
+Se um merge já foi enviado com o primeiro pai errado, não reescreva a `develop`. Promova cada task pelo que é
+dela: a que foi integrada antes, pelo próprio merge; a outra, pelo intervalo de commits da branch
+(`git cherry-pick --no-commit <merge anterior>..<ponta da branch>`). Registre isso na task.
 
 ## Promover
 
@@ -390,6 +422,7 @@ Em 28/11/2026, num repositório de teste com um remoto e dois clones, com o task
 | `taskin start` numa branch da task | `in-progress` na branch e publicado na `origin/develop` |
 | `taskin start` na `develop` (task-261, em 29/11/2026, nos testes de integração) | a branch da task criada a partir da `origin/develop`, com o `in-progress` nela; a `develop` local intacta |
 | `taskin review` com hooks `pre`, `during` e `post` | os hooks rodaram na ordem, `in-review` publicado e a branch enviada |
+| `taskin integrate` (task-263, em 30/11/2026, nos testes de integração) | com a `develop` local atrasada, o primeiro pai do merge é a ponta do remoto e a local avança; com a local divergente, recusa; com outra integração no meio do envio, refaz o merge sobre a ponta nova |
 | `taskin review` sem `hooks.review` (task-265, em 29/11/2026, nos testes de integração) | rodou os scripts que existiam, disse quais pulou, gravou `in-review` e enviou a branch |
 | integração com merge commit e promoção por `cherry-pick -m 1`, com tag e `push --atomic` | um commit na `staging`, com a tag, só com o trabalho da task |
 | `taskin finish` na `develop` | `done` publicado na `origin/develop` |

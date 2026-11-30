@@ -33,6 +33,7 @@ const EXEMPLOS: Readonly<Record<string, readonly string[]>> = {
   start: ['taskin start 001', 'taskin start task-001', 'taskin start 001 --force'],
   pause: ['taskin pause 001', 'taskin pause 001 -m "saving progress"'],
   review: ['taskin review 001', 'taskin review 001 --dry-run'],
+  integrate: ['taskin integrate 001', 'taskin integrate 001 --dry-run', 'taskin integrate 001 --base develop'],
   finish: ['taskin finish 001', 'taskin done task-001'],
   stats: ['taskin stats', 'taskin stats --team', 'taskin stats --period month'],
   config: ['taskin config', 'taskin config --level assisted', 'taskin config --show'],
