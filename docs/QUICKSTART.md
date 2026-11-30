@@ -61,6 +61,7 @@ taskin priority 042 --before 017   # Ou relativo: logo antes (ou --after) de out
 taskin priority 042 --top          # Ou ao topo (ou --bottom) — do próprio grupo, se agrupada
 taskin group move g-cli --top      # O grupo inteiro: --top, --bottom, --before/--after de task ou grupo
 taskin difficulty 042 3            # Pontua de 1 (trivial) a 5 (muito difícil) — a fila do --unscored
+taskin integrate 042               # Mescla a branch da task revisada na branch de integração, e envia
 taskin assign 042 ana-souza        # Troca o responsável: id, nome ou grafia que o registro de usuários resolve
 taskin assign 042 --unassign       # Ou deixa a task sem responsável
 taskin config --labs estimate      # O estimate é labs: só roda no projeto que liga

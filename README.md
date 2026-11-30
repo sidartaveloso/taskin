@@ -151,6 +151,7 @@ taskin priority 042 --top         # Or to the top (or --bottom) — of its group
 taskin group move g-cli --top     # A whole group: --top, --bottom, --before/--after a task or group
 taskin new -t feat -T "Login" --group g-cli --priority 150  # Born in place
 taskin difficulty 042 3           # Score it, 1 (trivial) to 5 (very hard) — works the --unscored queue
+taskin integrate 042              # Merge the reviewed task branch into the integration branch, and push
 taskin assign 042 ana-souza       # Change the assignee: id, name or a spelling the user registry resolves
 taskin assign 042 --unassign      # Or leave it with nobody
 taskin new -t feat -T "Login" --difficulty 2                 # Born scored
@@ -290,6 +291,7 @@ The remote `defaultBranch` is the shared status board: anyone running `taskin li
 - **The `defaultBranch` is the source of truth for status.** Each status change lands there as its own `docs(TASKS)` commit, tagged to skip CI.
 - **The current branch gets the same change.** The task file is committed there too, so the working tree stays clean and the branch keeps taking the `defaultBranch` by merge (identical change on both sides, no conflict) or rebase (the duplicate commit is dropped). Do not edit a task's status by hand on a feature branch: a different value there would conflict with the board.
 - **Review hooks are built in.** Without `hooks.review`, `taskin review` requires a clean working tree, fetches, runs the `lint`, `typecheck` and `test` scripts the root `package.json` has (pnpm, npm, yarn or bun, detected), and pushes the branch with `git push -u origin HEAD`. It says which steps it skipped and never rebases. Declaring `hooks.review` replaces all of it; `hookConfig.defaultHooks: false` turns it off.
+- **Integration is a command.** `taskin integrate 042` merges the task branch into the integration branch with a merge commit built on the remote tip, pushes, and fast-forwards the local branch. It works from any worktree and rebuilds the merge when someone integrates first. See [docs/FLUXO-DE-GIT.md](./docs/FLUXO-DE-GIT.md#integrar).
 - **`hooks.review.post` with `git push origin HEAD`** publishes the *work* branch, not the status. It is still the way to push the work for review; status publication no longer depends on it.
 - **The squash on `done`** (`originBranch`) still checks out the `originBranch`, so from a worktree it needs that branch not to be open in another checkout.
 
