@@ -1,6 +1,6 @@
 # 🧩 Task 263 — Comando de integração: atualiza a branch de integração local e mescla a branch da task com merge commit
 
-- Status: in-progress
+- Status: in-review
 - Type: feat
 - Assignee: sidartaveloso
 - Group: g-p6cfbltl
