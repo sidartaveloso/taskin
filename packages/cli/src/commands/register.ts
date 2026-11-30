@@ -10,6 +10,7 @@ import { registerExportCommand } from './export.js';
 import { finishCommand } from './finish.js';
 import { registerGroupCommand } from './group.js';
 import { initCommand } from './init.js';
+import { integrateCommand } from './integrate.js';
 import { lintCommand } from './lint.js';
 import { listCommand } from './list.js';
 import { mcpInstallCommand } from './mcp-install.js';
@@ -42,6 +43,7 @@ export function registerCommands(program: Command): void {
   startCommand(program);
   pauseCommand(program);
   reviewCommand(program);
+  integrateCommand(program);
   finishCommand(program);
   statusCommand(program);
   planCommand(program);

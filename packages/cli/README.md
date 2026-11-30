@@ -125,6 +125,11 @@ Taskin is built as a modular ecosystem. Besides the CLI, you can use individual 
   - `--skip-checks` - Skip the checks
   - `--dry-run` - Show what would run
   - Declaring `hooks.review` replaces the built-in hooks; `hookConfig.defaultHooks: false` turns them off
+- `taskin integrate <id>` - Merge the branch of a reviewed task (`<type>/task-<id>`) into the integration branch, with a merge commit, and push. The merge is built on top of the tip of the integration branch **on the remote**, so a stale local branch never becomes its first parent; if someone integrates first and the push is refused, it is rebuilt on the new tip (3 attempts, `TASKIN_INTEGRATE_MAX_ATTEMPTS`). The local integration branch is fast-forwarded afterwards. Runs from any branch or worktree, without touching the working tree. Refuses, changing nothing, when the local integration branch has commits the remote does not have, when the task branch conflicts, or when it differs from its remote. Git hooks do not run for this merge; needs git 2.38+
+  - `--base <branch>` - Integration branch (default: `hookConfig.baseBranch`, else `automation.originBranch`, else `automation.defaultBranch`, else `develop`)
+  - `--branch <branch>` - Task branch, when it is not `<type>/task-<id>`
+  - `-m, --message <message>` - Message of the merge commit (default: `chore: integrate <branch> into <base>`, in the project's `commitLanguage`)
+  - `--dry-run` - Say whether it merges cleanly, without pushing or moving any branch
 - `taskin finish <id>` - Complete a task (suggests commits)
 
 `new`, `start`, `review` and `finish` each accept `--no-skip-ci`. See
