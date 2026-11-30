@@ -8,3 +8,4 @@ export * from './git-service';
 export * from './git-service.types';
 export * from './local-task-sources';
 export * from './sensitive-changes';
+export * from './task-integration';
