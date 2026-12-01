@@ -4,7 +4,8 @@
     "level": "autopilot",
     "autoSync": false,
     "defaultBranch": "develop",
-    "ciSkipTag": "[skip ci]"
+    "ciSkipTag": "[skip ci]",
+    "commitLanguage": "pt-BR"
   },
   "provider": {
     "type": "fs",
