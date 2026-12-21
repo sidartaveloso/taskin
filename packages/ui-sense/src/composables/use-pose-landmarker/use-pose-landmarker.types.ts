@@ -1,3 +1,5 @@
+import type { VisionAssetOptions } from '../../utils/vision-assets';
+
 export interface PoseLandmark {
   x: number;
   y: number;
@@ -22,7 +24,7 @@ export interface PoseLandmarkerState {
   worldLandmarks: PoseLandmark[] | null;
 }
 
-export interface UsePoseLandmarkerOptions {
+export interface UsePoseLandmarkerOptions extends VisionAssetOptions {
   minDetectionConfidence?: number;
   minTrackingConfidence?: number;
   mirrorPose?: boolean;

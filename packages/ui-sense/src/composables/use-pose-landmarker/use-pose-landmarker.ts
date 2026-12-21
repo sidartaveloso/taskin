@@ -1,6 +1,7 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { onUnmounted, type Ref, ref } from 'vue';
 import { attachCamera } from '../../utils/camera';
+import { MEDIAPIPE_WASM_PATH, POSE_LANDMARKER_MODEL } from '../../utils/vision-assets';
 import type { ArmAngles } from './arm-angles';
 import { armAnglesFromLandmarks } from './arm-angles';
 import type {
@@ -96,7 +97,13 @@ function swapMirroredPairs(landmarks: PoseLandmark[]): PoseLandmark[] {
 }
 
 export function usePoseLandmarker(videoElement: Ref<HTMLVideoElement | null>, options: UsePoseLandmarkerOptions = {}) {
-  const { minDetectionConfidence = 0.5, minTrackingConfidence = 0.5, mirrorPose = true } = options;
+  const {
+    minDetectionConfidence = 0.5,
+    minTrackingConfidence = 0.5,
+    mirrorPose = true,
+    wasmPath = MEDIAPIPE_WASM_PATH,
+    modelAssetPath = POSE_LANDMARKER_MODEL,
+  } = options;
 
   const poseLandmarker = ref<PoseLandmarker | null>(null);
   const state = ref<PoseLandmarkerState>({
@@ -133,15 +140,12 @@ export function usePoseLandmarker(videoElement: Ref<HTMLVideoElement | null>, op
         poseLandmarker.value = null;
       }
 
-      const vision = await FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm',
-      );
+      const vision = await FilesetResolver.forVisionTasks(wasmPath);
 
       // Create with IMAGE mode (mais estável para detecção frame-by-frame)
       poseLandmarker.value = await PoseLandmarker.createFromOptions(vision, {
         baseOptions: {
-          modelAssetPath:
-            'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+          modelAssetPath,
           delegate: 'GPU',
         },
         runningMode: 'IMAGE',

@@ -10,9 +10,9 @@ Os composables de visão do ui-sense buscam o wasm e os modelos em endereços fi
 
 ## Tasks
 
-- [ ] Opções `wasmPath` e `modelAssetPath` no rosto, nos gestos e na pose, com teste
-- [ ] Endereços padrão exportados, com o wasm fixado na versão do JS também no rosto
-- [ ] README e changeset
+- [x] Opções `wasmPath` e `modelAssetPath` no rosto, nos gestos e na pose, com teste
+- [x] Endereços padrão exportados, com o wasm fixado na versão do JS também no rosto
+- [x] Documentação nas opções e changeset (o ui-sense não tem README)
 
 ## Notes
 

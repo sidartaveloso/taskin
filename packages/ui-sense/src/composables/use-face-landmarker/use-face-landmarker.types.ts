@@ -1,3 +1,5 @@
+import type { VisionAssetOptions } from '../../utils/vision-assets';
+
 export interface FaceLandmarkerBlendShapes {
   eyeBlinkLeft: number;
   eyeBlinkRight: number;
@@ -38,7 +40,7 @@ export interface FaceLandmarkerState {
   landmarks: Array<{ x: number; y: number; z: number }> | null;
 }
 
-export interface UseFaceLandmarkerOptions {
+export interface UseFaceLandmarkerOptions extends VisionAssetOptions {
   enableBlendshapes?: boolean;
   minDetectionConfidence?: number;
   minTrackingConfidence?: number;

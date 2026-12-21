@@ -1,3 +1,5 @@
+import type { VisionAssetOptions } from '../../utils/vision-assets';
+
 export type CannedGesture =
   | 'None'
   | 'Closed_Fist'
@@ -30,7 +32,7 @@ export interface GestureRecognizerState {
   landmarks: HandLandmark[][] | null;
 }
 
-export interface UseGestureRecognizerOptions {
+export interface UseGestureRecognizerOptions extends VisionAssetOptions {
   numHands?: number;
   minHandDetectionConfidence?: number;
   minHandPresenceConfidence?: number;

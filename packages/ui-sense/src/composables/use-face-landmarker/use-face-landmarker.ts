@@ -1,6 +1,7 @@
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import { onUnmounted, type Ref, ref } from 'vue';
 import { attachCamera } from '../../utils/camera';
+import { FACE_LANDMARKER_MODEL, MEDIAPIPE_WASM_PATH } from '../../utils/vision-assets';
 import type {
   FaceLandmarkerBlendShapes,
   FaceLandmarkerState,
@@ -30,13 +31,10 @@ export function useFaceLandmarker(videoElement: Ref<HTMLVideoElement | null>, op
   const initializeFaceLandmarker = async () => {
     try {
       // Inicializa o FilesetResolver para carregar os arquivos WASM
-      const filesetResolver = await FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm',
-      );
+      const filesetResolver = await FilesetResolver.forVisionTasks(options.wasmPath ?? MEDIAPIPE_WASM_PATH);
       faceLandmarker = await FaceLandmarker.createFromOptions(filesetResolver, {
         baseOptions: {
-          modelAssetPath:
-            'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          modelAssetPath: options.modelAssetPath ?? FACE_LANDMARKER_MODEL,
           delegate: 'GPU',
         },
         runningMode: 'VIDEO',
