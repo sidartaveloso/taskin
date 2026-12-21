@@ -1,6 +1,6 @@
 # Task 272 — ui-sense aceita o caminho do wasm e dos modelos do MediaPipe
 
-Status: in-progress
+Status: in-review
 Type: feat
 Assignee: sidarta-veloso
 
